@@ -122,5 +122,5 @@ export async function budgetChatAdapter(owner: string) {
     key: encryptionKey(owner),
     data: row.encryptedKey,
   })
-  return createOpenRouterText('openai/gpt-4.1-mini', key, { timeoutMs: 45_000 })
+  return createOpenRouterText('openai/gpt-6-luna', key, { timeoutMs: 45_000 })
 }

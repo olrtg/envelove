@@ -190,7 +190,7 @@ export function BudgetChat({
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Uses GPT-4.1 mini. Model and reasoning effort can’t be changed here.
+            Uses GPT-6 Luna. Model and reasoning effort can’t be changed here.
           </p>
           <p
             role="status"

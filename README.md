@@ -87,7 +87,7 @@ Open the menu showing your email, choose **Account settings → AI connections**
 
 Use HTTPS (including Tailscale Serve) or localhost and set `BETTER_AUTH_URL` to the exact browser origin. The browser must reach `/api/openrouter/callback` on that origin after authorization; no public inbound endpoint is needed. The server needs outbound HTTPS to `openrouter.ai` and a stable random `BETTER_AUTH_SECRET` of at least 32 characters. Connection keys are encrypted using that secret. Trust the server operator, protect backups containing both the database and secret, and reconnect after secret rotation. **Disconnect** deletes Envelove's copy; revoke the key in [OpenRouter settings](https://openrouter.ai/settings/keys) to invalidate it there, including copies in old backups.
 
-Only sending a question shares data: recent conversation, dates, currency, and category spending totals for this month and the previous month go to OpenRouter and its selected provider for `openai/gpt-4.1-mini`. Chat uses Reflect's read-only spending calculations; it cannot change a Plan or read transaction memos. Conversations stay in the open page, not in Envelove's database. Don't include credentials or personal details in questions.
+Only sending a question shares data: recent conversation, dates, currency, and category spending totals for this month and the previous month go to OpenRouter and its selected provider for `openai/gpt-6-luna`. Chat uses Reflect's read-only spending calculations; it cannot change a Plan or read transaction memos. Conversations stay in the open page, not in Envelove's database. Don't include credentials or personal details in questions.
 
 ## Local development only
 

@@ -66,9 +66,11 @@ test('authorization is owner-bound and single use; only the connected owner can 
       const body = await req.text()
       assert.match(body, /12\.34/)
       assert.doesNotMatch(body, /private memo|other memo/)
+      const { model } = JSON.parse(body)
+      assert.equal(model, 'openai/gpt-6-luna')
       const chunk = {
         id: 'fixture',
-        model: 'openai/gpt-4.1-mini',
+        model,
         object: 'chat.completion.chunk',
         created: 1,
         choices: [
