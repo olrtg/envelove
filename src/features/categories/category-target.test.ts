@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { AmountPrivacy } from '#/hooks/use-amount-privacy'
 import { monthOfDate } from '#/features/plans/plan-month'
+import { CategoryFunding } from './category-funding'
 import { targetProgress } from './category-target'
 import type { CategoryTarget } from './category-target'
 
@@ -16,6 +20,27 @@ const base: CategoryTarget = {
   repeatMonths: 0,
   day: 0,
 }
+
+test('the spending label uses all funded money and respects amount privacy without a target', () => {
+  const row = createElement(CategoryFunding, {
+    category: {
+      name: 'Travel',
+      activity: -20_000,
+      available: 80_000,
+      target: null,
+      progress: null,
+    },
+    currency: { countryCode: 'US', currencyCode: 'USD' },
+  })
+  const render = (hidden: boolean) =>
+    renderToStaticMarkup(
+      createElement(AmountPrivacy.Provider, { value: hidden }, row),
+    )
+  assert.match(render(false), /Spent \$20\.00 of \$100\.00/)
+  const hidden = render(true)
+  assert.match(hidden, /Spent •••• of ••••/)
+  assert.doesNotMatch(hidden, /\$[\d,.]+/)
+})
 
 test('weekly funding counts only remaining weekdays in the first month, then the whole month', () => {
   const t = { ...base, frequency: 'Weekly' as const, day: 6 }

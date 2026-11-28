@@ -68,9 +68,9 @@ import { planMonthBounds } from '#/features/plans/plan-month'
 import type { PlanMonth, PlanMonthBounds } from '#/features/plans/plan-month'
 import { getPlan } from '#/features/plans/plans.functions'
 import { cn } from '#/lib/utils'
-import { useMoney } from '#/hooks/use-amount-privacy'
 
 import { ActivityCell } from './activity-cell'
+import { CategoryFunding } from './category-funding'
 import type { PlanCurrency } from './activity-cell'
 import {
   AmountCell,
@@ -97,7 +97,7 @@ import {
   useCategoryOrdering,
 } from './category-ordering'
 import type { Category, CategoryGroup } from './category-ordering'
-import { TargetPanel, progressLabel } from './target-panel'
+import { TargetPanel } from './target-panel'
 
 export function CategoryWorkspace({
   initialBounds,
@@ -968,56 +968,6 @@ function GroupDragOverlay({
   )
 }
 
-function CategoryFundingBar({
-  category,
-  currency,
-}: {
-  category: Category
-  currency: PlanCurrency
-}) {
-  const remaining = category.progress?.snoozed
-    ? 0
-    : (category.progress?.remaining ?? 0)
-  const available = Math.max(0, category.available)
-  const spent = Math.max(0, -category.activity)
-  const overspent = Math.max(0, -category.available)
-  const covered = Math.max(0, spent - overspent)
-  const total = available + covered + Math.max(remaining, overspent)
-  const money = useMoney(currency)
-  const label = `${money(available)} available, ${money(covered)} spent from funded money${overspent ? `, ${money(overspent)} overspent` : ''}${remaining ? `, ${money(remaining)} still needed` : ''}`
-  const color = category.progress?.snoozed
-    ? 'bg-muted-foreground'
-    : category.progress?.underfunded
-      ? 'bg-yellow-400'
-      : 'bg-lime-500'
-  const width = (value: number) => `${total ? (100 * value) / total : 0}%`
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      className="my-0.5 flex h-1.5 w-full overflow-hidden rounded-full bg-muted ring-1 ring-inset ring-border"
-    >
-      <span className={color} style={{ width: width(available) }} />
-      <span
-        className={cn(
-          color,
-          'opacity-60 [background-image:repeating-linear-gradient(135deg,transparent_0_2px,var(--background)_2px_4px)]',
-        )}
-        style={{ width: width(covered) }}
-      />
-      <span
-        className={
-          category.status === 'credit_overspent'
-            ? 'bg-yellow-500'
-            : 'bg-red-400'
-        }
-        style={{ width: width(overspent) }}
-      />
-    </span>
-  )
-}
-
 function CategoryRow({
   category,
   onSelectCategory,
@@ -1047,7 +997,6 @@ function CategoryRow({
   onRename: (groupId: string, id: string, name: string) => Promise<void>
   orderPending: boolean
 }) {
-  const money = useMoney(currency)
   const categoryElementRef = useRef<HTMLDivElement>(null)
   const [renaming, setRenaming] = useState(false)
   const categoryHandleRef = useRef<HTMLButtonElement>(null)
@@ -1109,13 +1058,7 @@ function CategoryRow({
           onClick={() => onSelectCategory(category.id)}
           aria-pressed={selected}
         >
-          <span className="max-w-full truncate">{category.name}</span>
-          <CategoryFundingBar category={category} currency={currency} />
-          {category.progress && (
-            <span className="max-w-full whitespace-normal text-left text-xs font-normal text-muted-foreground">
-              {progressLabel(category.progress, money)}
-            </span>
-          )}
+          <CategoryFunding category={category} currency={currency} />
         </Button>
       )}
       <RowActionsMenu label={`Actions for ${category.name}`}>

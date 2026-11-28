@@ -87,7 +87,25 @@ export function targetProgress(
   const needed = Math.max(0, total - prior)
   const monthly = Math.ceil(needed / monthsLeft / step) * step
   const optional = t.behavior === 'Have a balance of' && !t.due
+  // The row shows the whole target period; the inspector asks only for this month.
+  let earlierSpending = 0
+  for (const [m, b] of history)
+    if (m >= start && m < month)
+      earlierSpending += b.carryover + b.assigned - b.available
+  const lastDay = Number(lastDayOfMonth(month).slice(-2))
   return {
+    earlierSpending,
+    periodRemaining: Math.max(0, needed - assigned),
+    installments: t.frequency === 'Weekly' ? total / t.amount : 1,
+    installmentAmount: t.amount,
+    opening:
+      t.behavior === 'Set aside' ? (history.get(start)?.carryover ?? 0) : 0,
+    deadline:
+      t.frequency === 'Monthly'
+        ? `${month}-${String(Math.min(t.day || lastDay, lastDay)).padStart(2, '0')}`
+        : due && monthOfDate(due) === month
+          ? due
+          : null,
     monthly,
     due,
     assigned,
