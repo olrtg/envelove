@@ -1,10 +1,16 @@
 import { createServerFn } from '@tanstack/react-start'
-import { setResponseHeader } from '@tanstack/react-start/server'
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { requireUser } from '#/lib/auth-session.server'
 import { transactionDateSchema } from '#/features/transactions/transaction.schemas'
 import { beginConnection, disconnect, isConnected } from './openrouter.server'
-import { answerBudgetQuestion, chatPlan } from './chat.server'
+import {
+  answerBudgetQuestion,
+  chatModels,
+  chatPlan,
+  chatSettings,
+  saveChatSettings,
+} from './chat.server'
 
 const plan = z.object({ planId: z.string().min(1).max(256) })
 const preview = () => Boolean(import.meta.env.DEV && process.env.SEED_EMAIL)
@@ -16,6 +22,8 @@ export const getChat = createServerFn({ method: 'GET' })
     return {
       plan: chatPlan(id, data.planId).name,
       connected: isConnected(id),
+      models: chatModels,
+      ...chatSettings(id),
     }
   })
 export const getAccountConnection = createServerFn({ method: 'GET' }).handler(
@@ -41,20 +49,36 @@ export const connectOpenRouter = createServerFn({ method: 'POST' })
 export const disconnectOpenRouter = createServerFn({ method: 'POST' }).handler(
   async () => disconnect((await requireUser()).id),
 )
+const settings = z.object({
+  model: z.string().min(1).max(100),
+  effort: z.string().min(1).max(20),
+})
+export const saveBudgetChatSettings = createServerFn({ method: 'POST' })
+  .validator(settings)
+  .handler(async ({ data }) =>
+    saveChatSettings((await requireUser()).id, data.model, data.effort),
+  )
 export const askBudget = createServerFn({ method: 'POST' })
   .validator(
-    plan.extend({
+    plan.extend(settings.shape).extend({
       today: transactionDateSchema,
+      threadId: z.string().min(1).max(100),
       messages: z
         .array(
           z.object({
             role: z.enum(['user', 'assistant']),
-            content: z.string().trim().min(1).max(8000),
+            parts: z
+              .array(
+                z.object({
+                  type: z.literal('text'),
+                  content: z.string().max(20_000),
+                }),
+              )
+              .max(20),
           }),
         )
         .min(1)
-        .max(9)
-        .refine((messages) => messages.at(-1)?.role === 'user'),
+        .max(200),
     }),
   )
   .handler(async ({ data }) => {
@@ -63,5 +87,5 @@ export const askBudget = createServerFn({ method: 'POST' })
       throw new Error(
         'Real questions are disabled in the auto-sign-in preview.',
       )
-    return answerBudgetQuestion(id, data.planId, data.today, data.messages)
+    return answerBudgetQuestion(id, data, getRequest().signal)
   })

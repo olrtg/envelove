@@ -9,7 +9,12 @@ process.env.BETTER_AUTH_SECRET = randomBytes(32).toString('hex')
 const { db } = await import('#/db')
 const { beginConnection, finishConnection, disconnect, isConnected } =
   await import('./openrouter.server')
-const { answerBudgetQuestion, spendingContext } = await import('./chat.server')
+const {
+  answerBudgetQuestion,
+  chatSettings,
+  saveChatSettings,
+  spendingContext,
+} = await import('./chat.server')
 for (const file of readdirSync('drizzle')
   .filter((f) => f.endsWith('.sql'))
   .sort())
@@ -45,6 +50,7 @@ test('authorization is owner-bound and single use; only the connected owner can 
   callback.searchParams.set('code', 'fixture-code')
   assert.equal(await finishConnection('b', callback.searchParams), '/')
   const fixtureKey = randomBytes(32).toString('hex')
+  const requests: Array<{ model: string; reasoning?: { effort: string } }> = []
   t.mock.method(
     globalThis,
     'fetch',
@@ -67,7 +73,7 @@ test('authorization is owner-bound and single use; only the connected owner can 
       assert.match(body, /12\.34/)
       assert.doesNotMatch(body, /private memo|other memo/)
       const { model } = JSON.parse(body)
-      assert.equal(model, 'openai/gpt-6-luna')
+      requests.push(JSON.parse(body))
       const chunk = {
         id: 'fixture',
         model,
@@ -102,20 +108,34 @@ test('authorization is owner-bound and single use; only the connected owner can 
       db.$client.prepare('select * from openrouter_connections').all(),
     ).includes(fixtureKey),
   )
-  const question = [
-    { role: 'user' as const, content: 'What did I spend in October?' },
-  ]
-  assert.equal(
-    await answerBudgetQuestion('a', 'pa', '2026-11-15', question),
-    'October spending was USD 12.34.',
-  )
+  const ask = (model: string, effort: string) =>
+    answerBudgetQuestion('a', {
+      planId: 'pa',
+      today: '2026-11-15',
+      threadId: 'thread',
+      model,
+      effort,
+      messages: [
+        {
+          role: 'user',
+          parts: [{ type: 'text', content: 'What did I spend in October?' }],
+        },
+      ],
+    })
+  const answer = await ask('anthropic/claude-sonnet-5.5', 'high')
+  assert.equal(answer.headers.get('Content-Type'), 'text/event-stream')
+  assert.match(await answer.text(), /October spending was USD 12\.34\./)
+  assert.equal(requests[0].model, 'anthropic/claude-sonnet-5.5')
+  assert.equal(requests[0].reasoning?.effort, 'high')
+  // An unknown model falls back to Luna, and a model without effort levels gets none.
+  await (await ask('openai/gpt-4', 'high')).text()
+  assert.equal(requests[1].model, 'openai/gpt-6-luna')
+  await (await ask('anthropic/claude-haiku-5.5', 'high')).text()
+  assert.equal(requests[2].reasoning, undefined)
   disconnect('b')
   assert.equal(isConnected('a'), true)
   disconnect('a')
-  await assert.rejects(
-    answerBudgetQuestion('a', 'pa', '2026-11-15', question),
-    /Connect OpenRouter/,
-  )
+  await assert.rejects(ask('openai/gpt-6-luna', 'low'), /Connect OpenRouter/)
   start = new URL(beginConnection('a'))
   const accountCallback = new URL(start.searchParams.get('callback_url')!)
   accountCallback.searchParams.set('code', 'fixture-code')
@@ -124,4 +144,26 @@ test('authorization is owner-bound and single use; only the connected owner can 
     '/settings',
   )
   assert.equal(isConnected('a'), true)
+})
+
+test('each person keeps their own model and effort, valid for that model', () => {
+  assert.deepEqual(chatSettings('b'), {
+    model: 'openai/gpt-6-luna',
+    effort: 'low',
+  })
+  saveChatSettings('a', 'google/gemini-3.8-flash', 'max')
+  assert.deepEqual(chatSettings('a'), {
+    model: 'google/gemini-3.8-flash',
+    effort: 'high',
+  })
+  assert.deepEqual(chatSettings('b').model, 'openai/gpt-6-luna')
+  disconnect('a')
+  assert.deepEqual(chatSettings('a').model, 'google/gemini-3.8-flash')
+  saveChatSettings('a', 'anthropic/claude-haiku-5.5', 'high')
+  assert.deepEqual(chatSettings('a').effort, 'off')
+  saveChatSettings('a', 'made-up/model', 'medium')
+  assert.deepEqual(chatSettings('a'), {
+    model: 'openai/gpt-6-luna',
+    effort: 'medium',
+  })
 })

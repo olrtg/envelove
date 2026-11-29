@@ -41,6 +41,7 @@
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/ai": "^1.8.0",
     "@tanstack/ai-openrouter": "^1.1.2",
+    "@tanstack/ai-react": "^1.1.1",
     "@tanstack/match-sorter-utils": "latest",
     "@tanstack/react-devtools": "latest",
     "@tanstack/react-form": "latest",

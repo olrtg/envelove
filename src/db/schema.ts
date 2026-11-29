@@ -27,6 +27,8 @@ export const openRouterConnections = sqliteTable('openrouter_connections', {
   verifier: text('verifier'),
   returnPlan: text('return_plan'),
   expiresAt: integer('expires_at'),
+  chatModel: text('chat_model'),
+  chatEffort: text('chat_effort'),
 })
 
 export const plans = sqliteTable(

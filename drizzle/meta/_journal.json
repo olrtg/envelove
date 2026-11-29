@@ -120,6 +120,13 @@
       "when": 1795706584899,
       "tag": "0016_openrouter",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1795953165969,
+      "tag": "0017_chat_model",
+      "breakpoints": true
     }
   ]
 }

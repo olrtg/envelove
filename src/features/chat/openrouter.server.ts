@@ -3,6 +3,7 @@ import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { createOpenRouterText } from '@tanstack/ai-openrouter'
+import type { ChatModelId } from './chat.server'
 import { db } from '#/db'
 import { openRouterConnections as connections } from '#/db/schema'
 
@@ -26,8 +27,18 @@ export function isConnected(owner: string) {
   )
 }
 
+// Keeps the row so the person's model and effort survive reconnecting.
 export function disconnect(owner: string) {
-  db.delete(connections).where(byOwner(owner)).run()
+  db.update(connections)
+    .set({
+      encryptedKey: null,
+      state: null,
+      verifier: null,
+      returnPlan: null,
+      expiresAt: null,
+    })
+    .where(byOwner(owner))
+    .run()
 }
 
 export function beginConnection(owner: string, planId?: string) {
@@ -114,7 +125,7 @@ export async function finishConnection(owner: string, params: URLSearchParams) {
   }
 }
 
-export async function budgetChatAdapter(owner: string) {
+export async function budgetChatAdapter(owner: string, model: ChatModelId) {
   const row = db.select().from(connections).where(byOwner(owner)).get()
   if (!row?.encryptedKey)
     throw new Error('Connect OpenRouter before sending a question.')
@@ -122,5 +133,7 @@ export async function budgetChatAdapter(owner: string) {
     key: encryptionKey(owner),
     data: row.encryptedKey,
   })
-  return createOpenRouterText('openai/gpt-6-luna', key, { timeoutMs: 45_000 })
+  return createOpenRouterText(model, key, {
+    timeoutMs: 90_000,
+  })
 }

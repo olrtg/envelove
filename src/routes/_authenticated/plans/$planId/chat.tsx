@@ -12,7 +12,7 @@ export const Route = createFileRoute('/_authenticated/plans/$planId/chat')({
 function ChatRoute() {
   const { planId } = Route.useParams()
   const { connection } = Route.useSearch()
-  const { plan, connected } = Route.useLoaderData()
+  const { plan, connected, models, model, effort } = Route.useLoaderData()
   return (
     <BudgetChat
       key={planId}
@@ -22,6 +22,9 @@ function ChatRoute() {
       }
       plan={plan}
       connected={connected}
+      models={models}
+      model={model}
+      effort={effort}
     />
   )
 }
