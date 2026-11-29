@@ -1062,7 +1062,7 @@ function CategoryRow({
       ) : (
         <Button
           variant="ghost"
-          className="h-auto min-w-0 flex-1 flex-col items-start gap-0.5 px-2 py-1.5"
+          className="relative isolate h-auto min-w-0 flex-1 flex-col items-start gap-0.5 overflow-hidden px-2 py-1.5"
           onClick={() => onSelectCategory(category.id)}
           aria-pressed={selected}
         >

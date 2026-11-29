@@ -21,12 +21,12 @@ const base: CategoryTarget = {
   day: 0,
 }
 
-test('the spending label uses all funded money and respects amount privacy without a target', () => {
+test('an overspent row names only the amount over and respects amount privacy', () => {
   const row = createElement(CategoryFunding, {
     category: {
-      name: 'Travel',
-      activity: -20_000,
-      available: 80_000,
+      name: 'Groceries',
+      activity: -120_000,
+      available: -40_000,
       target: null,
       progress: null,
     },
@@ -36,9 +36,11 @@ test('the spending label uses all funded money and respects amount privacy witho
     renderToStaticMarkup(
       createElement(AmountPrivacy.Provider, { value: hidden }, row),
     )
-  assert.match(render(false), /Spent \$20\.00 of \$100\.00/)
+  const shown = render(false)
+  assert.match(shown, /Overspent by \$40\.00/)
+  assert.doesNotMatch(shown, /Spent/)
   const hidden = render(true)
-  assert.match(hidden, /Spent •••• of ••••/)
+  assert.match(hidden, /Overspent by ••••/)
   assert.doesNotMatch(hidden, /\$[\d,.]+/)
 })
 

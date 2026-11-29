@@ -9,12 +9,15 @@
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
-  --funding-track: #f3eee2;
-  --funding-available: #77ba21;
-  --funding-spent: #c2f680;
-  --funding-needed: #f6c91d;
-  --funding-needed-spent: #fdf1c6;
-  --funding-overspent: #bf2e3b;
+  --wash-spent: oklch(69.6% 0.17 162.48 / 4%);
+  --wash-available: oklch(69.6% 0.17 162.48 / 9%);
+  --wash-overspent: oklch(63.7% 0.237 25.331 / 9%);
+  --wash-due: oklch(82.8% 0.189 84.429 / 13%);
+  --wash-due-stripe: oklch(82.8% 0.189 84.429 / 9%);
+  --wash-spent-edge: oklch(69.6% 0.17 162.48 / 25%);
+  --wash-available-edge: oklch(69.6% 0.17 162.48 / 55%);
+  --wash-overspent-edge: oklch(63.7% 0.237 25.331 / 55%);
+  --wash-due-edge: oklch(76.9% 0.188 70.08 / 55%);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
@@ -51,10 +54,11 @@
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
-  --funding-track: #3c3e53;
-  --funding-spent: #346011;
-  --funding-needed-spent: #6d5600;
-  --funding-overspent: #912333;
+  --wash-spent: oklch(76.5% 0.177 163.223 / 4%);
+  --wash-available: oklch(76.5% 0.177 163.223 / 9%);
+  --wash-overspent: oklch(70.4% 0.191 22.216 / 10%);
+  --wash-due: oklch(82.8% 0.189 84.429 / 9%);
+  --wash-due-stripe: oklch(82.8% 0.189 84.429 / 6%);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
