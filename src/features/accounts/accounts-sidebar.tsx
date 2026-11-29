@@ -75,13 +75,15 @@ import {
   planAccountsQueryOptions,
 } from './accounts.queries'
 import {
-  accountGroupLabels,
+  accountGroupLabel,
   accountGroups,
   accountTypeDetails,
+  accountTypeLabel,
 } from './account-types'
 import { accountTypeSchema, accountTypes } from './account.schemas'
 import type { AccountGroup } from './account-types'
 import type { AccountType } from './account.schemas'
+import { m } from '#/paraglide/messages'
 
 type Account = {
   id: string
@@ -169,7 +171,7 @@ export function AccountsSidebar({
         )
       : 0
     if (startingBalance === null) {
-      setCreateError(`Enter a valid starting balance in ${currencyCode}.`)
+      setCreateError(m.accounts_invalid_balance({ currency: currencyCode }))
       return
     }
 
@@ -198,7 +200,7 @@ export function AccountsSidebar({
       // The open plan and register keep local copies of their loader data.
       if (startingBalance !== 0) refreshHistoryViews()
     } catch {
-      setCreateError('Could not create this account. Please try again.')
+      setCreateError(m.accounts_create_failed())
     } finally {
       setIsCreating(false)
     }
@@ -237,7 +239,7 @@ export function AccountsSidebar({
       void router.invalidate()
       setSettingsDraft(null)
     } catch {
-      setSettingsError('Could not save this account. Please try again.')
+      setSettingsError(m.accounts_save_failed())
     } finally {
       setIsSaving(false)
     }
@@ -249,25 +251,25 @@ export function AccountsSidebar({
   return (
     <>
       <SidebarGroup>
-        <SidebarGroupLabel>Accounts</SidebarGroupLabel>
+        <SidebarGroupLabel>{m.accounts_title()}</SidebarGroupLabel>
         <SidebarGroupAction
-          aria-label="Add account"
+          aria-label={m.accounts_add()}
           disabled={hidden}
           onClick={openCreateAccount}
-          title="Add account"
+          title={m.accounts_add()}
         >
           <Plus />
         </SidebarGroupAction>
         <SidebarGroupContent className="grid gap-2">
           {accountsQuery.isPending && (
             <p className="px-2 py-1 text-xs text-muted-foreground">
-              Loading accounts…
+              {m.accounts_loading()}
             </p>
           )}
 
           {accountsQuery.isError && (
             <p className="px-2 py-1 text-xs text-destructive" role="alert">
-              Accounts could not be loaded.
+              {m.accounts_load_failed()}
             </p>
           )}
 
@@ -277,9 +279,9 @@ export function AccountsSidebar({
                 <EmptyMedia variant="icon">
                   <WalletCards />
                 </EmptyMedia>
-                <EmptyTitle>No accounts yet</EmptyTitle>
+                <EmptyTitle>{m.accounts_empty_title()}</EmptyTitle>
                 <EmptyDescription>
-                  Add your first account to start tracking this plan.
+                  {m.accounts_empty_description()}
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
@@ -290,7 +292,7 @@ export function AccountsSidebar({
                   type="button"
                 >
                   <Plus data-icon="inline-start" />
-                  Add account
+                  {m.accounts_add()}
                 </Button>
               </EmptyContent>
             </Empty>
@@ -320,7 +322,7 @@ export function AccountsSidebar({
                   defaultOpen={closedAccounts.some(
                     (account) => account.id === activeAccountId,
                   )}
-                  label="Closed"
+                  label={m.accounts_closed()}
                   muted
                   activeAccountId={activeAccountId}
                   onOpenSettings={openAccountSettings}
@@ -383,7 +385,7 @@ function AccountGroupList({
   if (accounts.length === 0) return null
 
   const resolvedLabel =
-    label ?? (group ? accountGroupLabels[group] : 'Accounts')
+    label ?? (group ? accountGroupLabel(group) : m.accounts_title())
   const groupBalance = accounts.reduce(
     (total, account) => total + account.workingBalance,
     0,
@@ -476,10 +478,10 @@ function AccountList({
             </Link>
           </SidebarMenuSubButton>
           <SidebarMenuAction
-            aria-label={`Edit ${account.name}`}
+            aria-label={m.accounts_edit({ name: account.name })}
             className="top-1 right-auto left-1.5 text-muted-foreground group-focus-within/menu-sub-item:opacity-100 group-hover/menu-sub-item:opacity-100 hover:bg-transparent hover:text-sidebar-accent-foreground md:opacity-0"
             onClick={() => onOpenSettings(account)}
-            title={`Edit ${account.name}`}
+            title={m.accounts_edit({ name: account.name })}
             type="button"
           >
             <Settings />
@@ -520,15 +522,15 @@ function CreateAccountDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Add an account</DialogTitle>
+            <DialogTitle>{m.accounts_add_title()}</DialogTitle>
             <DialogDescription>
-              Choose the account type and give it a recognizable name.
+              {m.accounts_add_description()}
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-5 py-2">
             <div className="grid gap-2">
-              <Label>Account type</Label>
+              <Label>{m.accounts_type_label()}</Label>
               <Select
                 onValueChange={(value) =>
                   onDraftChange({
@@ -554,7 +556,9 @@ function CreateAccountDialog({
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="new-account-name">Account name</Label>
+              <Label htmlFor="new-account-name">
+                {m.accounts_name_label()}
+              </Label>
               <Input
                 autoFocus
                 id="new-account-name"
@@ -562,14 +566,14 @@ function CreateAccountDialog({
                 onChange={(event) =>
                   onDraftChange({ ...draft, name: event.target.value })
                 }
-                placeholder="e.g. Everyday checking"
+                placeholder={m.accounts_name_placeholder()}
                 value={draft.name}
               />
             </div>
 
             <div className="grid gap-2">
               <Label htmlFor="new-account-balance">
-                Starting balance ({currencyCode})
+                {m.accounts_starting_balance_label({ currency: currencyCode })}
               </Label>
               <Input
                 id="new-account-balance"
@@ -586,8 +590,8 @@ function CreateAccountDialog({
                 className="text-xs text-muted-foreground"
               >
                 {defaultsToDebt(draft.type)
-                  ? 'Enter the amount you owe. Use a plus sign for a balance in your favor.'
-                  : 'Enter today’s cleared balance, without pending transactions.'}
+                  ? m.accounts_balance_help_debt()
+                  : m.accounts_balance_help()}
               </p>
             </div>
 
@@ -604,10 +608,10 @@ function CreateAccountDialog({
               type="button"
               variant="outline"
             >
-              Cancel
+              {m.common_cancel()}
             </Button>
             <Button disabled={!draft.name.trim() || isCreating} type="submit">
-              {isCreating ? 'Adding…' : 'Add account'}
+              {isCreating ? m.accounts_adding() : m.accounts_add()}
             </Button>
           </DialogFooter>
         </form>
@@ -631,10 +635,10 @@ function AccountTypeSelectGroup({
     <>
       {showSeparator && <SelectSeparator />}
       <SelectGroup>
-        <SelectLabel>{accountGroupLabels[group]}</SelectLabel>
+        <SelectLabel>{accountGroupLabel(group)}</SelectLabel>
         {types.map((type) => (
           <SelectItem key={type} value={type}>
-            {accountTypeDetails[type].label}
+            {accountTypeLabel(type)}
           </SelectItem>
         ))}
       </SelectGroup>
@@ -670,16 +674,16 @@ function AccountSettingsDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Account settings</DialogTitle>
+            <DialogTitle>{m.accounts_settings_title()}</DialogTitle>
             <DialogDescription>
-              Rename the account or close it when you no longer use it.
+              {m.accounts_settings_description()}
             </DialogDescription>
           </DialogHeader>
 
           {draft && (
             <div className="grid gap-5 py-2">
               <div className="grid gap-2">
-                <Label htmlFor="account-name">Account name</Label>
+                <Label htmlFor="account-name">{m.accounts_name_label()}</Label>
                 <Input
                   id="account-name"
                   maxLength={80}
@@ -693,12 +697,14 @@ function AccountSettingsDialog({
               <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
                 <div className="grid gap-1">
                   <p className="text-sm font-medium">
-                    {draft.closed ? 'Reopen account' : 'Close account'}
+                    {draft.closed
+                      ? m.accounts_reopen_title()
+                      : m.accounts_close_title()}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {draft.closed
-                      ? 'Return this account to its active group.'
-                      : 'Keep this account in the plan under Closed accounts.'}
+                      ? m.accounts_reopen_description()
+                      : m.accounts_close_description()}
                   </p>
                 </div>
                 <Button
@@ -714,7 +720,7 @@ function AccountSettingsDialog({
                   ) : (
                     <Archive />
                   )}
-                  {draft.closed ? 'Reopen' : 'Close'}
+                  {draft.closed ? m.accounts_reopen() : m.accounts_close()}
                 </Button>
               </div>
 
@@ -732,16 +738,16 @@ function AccountSettingsDialog({
               type="button"
               variant="outline"
             >
-              Cancel
+              {m.common_cancel()}
             </Button>
             <Button disabled={!draft?.name.trim() || isSaving} type="submit">
               {isSaving ? (
                 <>
                   <LoaderCircle className="animate-spin" />
-                  Saving…
+                  {m.common_saving()}
                 </>
               ) : (
-                'Save changes'
+                m.accounts_save_changes()
               )}
             </Button>
           </DialogFooter>

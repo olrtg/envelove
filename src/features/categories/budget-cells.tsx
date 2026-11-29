@@ -26,6 +26,7 @@ import type {
 import { formatMilliunitsForInput } from '#/features/transactions/transaction-money'
 import { useMoney, useAmountsHidden } from '#/hooks/use-amount-privacy'
 import { cn } from '#/lib/utils'
+import { m } from '#/paraglide/messages'
 
 import type { PlanCurrency } from './activity-cell'
 
@@ -115,11 +116,11 @@ export function AssignedCell({
   return (
     <div className={cn(amountColumnClassName, 'plan-assigned w-28 px-0.5')}>
       <Input
-        aria-label={`Assigned for ${label}`}
+        aria-label={m.categories_assigned_for({ name: label })}
         className="h-8 border-transparent bg-transparent text-right tabular-nums shadow-none hover:border-input dark:bg-transparent"
         data-assigned-cell
         disabled={hidden}
-        title={hidden ? 'Show amounts to edit' : undefined}
+        title={hidden ? m.categories_show_amounts_to_edit() : undefined}
         inputMode="decimal"
         onBlur={() => {
           if (!skipBlurCommitRef.current) save(parseDraft())
@@ -188,7 +189,14 @@ export function AvailableCell({
   const hidden = useAmountsHidden()
   const money = useMoney(currency)
   const interactive = !hidden && source && budget.available !== 0
-  const label = `${budget.available < 0 ? 'Cover overspending for' : 'Move money from'} ${source?.name}, ${money(budget.available)}`
+  const labelValues = {
+    name: source?.name ?? '',
+    amount: money(budget.available),
+  }
+  const label =
+    budget.available < 0
+      ? m.categories_cover_overspending_for(labelValues)
+      : m.categories_move_money_from(labelValues)
   const contents = (
     <>
       {budget.status === 'credit_overspent' && (
@@ -218,12 +226,14 @@ export function AvailableCell({
   const tooltips: Record<AvailableStatus, string | null> = {
     positive: null,
     zero: null,
-    cash_overspent:
-      'A green category is a happy category. Make this category happy by adding funds from surplus categories.',
-    credit_overspent: `You've overspent this category by ${money(-budget.overspending.credit)} with credit. Cover this overspending to avoid creating debt!`,
-    payment_underfunded: `You have ${money(budget.available)} set aside for payment. (Want to send more? Add money to Assigned.)`,
-    payment_overspent:
-      'Red in your payment? Assign more (and cover overspending) to get back to green!',
+    cash_overspent: m.categories_cash_overspent_tooltip(),
+    credit_overspent: m.categories_credit_overspent_tooltip({
+      amount: money(-budget.overspending.credit),
+    }),
+    payment_underfunded: m.categories_payment_underfunded_tooltip({
+      amount: money(budget.available),
+    }),
+    payment_overspent: m.categories_payment_overspent_tooltip(),
   }
   const tooltip = tooltips[budget.status]
   const trigger = tooltip ? (
@@ -288,18 +298,16 @@ export function CreditPaymentsAvailableCell({
             variant="ghost"
           >
             <CircleHelp data-icon="inline-start" />
-            PAYMENT
+            {m.categories_payment_badge()}
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-72">
           <PopoverHeader>
             <PopoverTitle className="font-semibold">
-              Using Credit Cards
+              {m.categories_credit_cards_title()}
             </PopoverTitle>
             <PopoverDescription>
-              You assigned money to your categories, then charged a purchase on
-              your card, so we moved the money from your categories to your
-              credit card payment.
+              {m.categories_credit_cards_description()}
             </PopoverDescription>
           </PopoverHeader>
         </PopoverContent>

@@ -75,7 +75,12 @@ import {
 } from '#/components/ui/trace'
 import { useAmountsHidden } from '#/hooks/use-amount-privacy'
 import { getLocalDate } from '#/features/transactions/transaction-money'
-import { askBudget, saveBudgetChatSettings } from './chat.functions'
+import {
+  NOT_CONNECTED_ERROR,
+  askBudget,
+  saveBudgetChatSettings,
+} from './chat.functions'
+import { m } from '#/paraglide/messages'
 
 type ChatModel = {
   id: string
@@ -86,20 +91,21 @@ type ChatModel = {
 }
 type Settings = { model: string; effort: string }
 
-const suggestions = [
-  'Where did I spend the most this month?',
-  'How does my spending compare to last month?',
-  'Which categories grew the most since last month?',
+const suggestions = () => [
+  m.chat_prompt_top_spending(),
+  m.chat_prompt_compare_last_month(),
+  m.chat_prompt_grew_most(),
 ]
-const effortNames: Record<ReasoningLevel, string> = {
-  off: 'None',
-  minimal: 'Minimal',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'Extra high',
-  max: 'Max',
-}
+const effortName = (level: ReasoningLevel) =>
+  ({
+    off: m.chat_effort_off,
+    minimal: m.chat_effort_minimal,
+    low: m.chat_effort_low,
+    medium: m.chat_effort_medium,
+    high: m.chat_effort_high,
+    xhigh: m.chat_effort_xhigh,
+    max: m.chat_effort_max,
+  })[level]()
 const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -170,7 +176,7 @@ export function BudgetChat({
     },
   )
   const busy = status === 'submitted' || status === 'streaming'
-  const current = models.find((m) => m.id === settings.model) ?? models[0]
+  const current = models.find((item) => item.id === settings.model) ?? models[0]
   const last = messages.at(-1)
   const waiting =
     busy &&
@@ -186,7 +192,7 @@ export function BudgetChat({
       })
   }
   function chooseModel(id: string) {
-    const efforts = models.find((m) => m.id === id)?.efforts ?? ['off']
+    const efforts = models.find((item) => item.id === id)?.efforts ?? ['off']
     // Keep the effort across models, unless the last model had no effort to keep.
     const wanted = current.efforts.length > 1 ? settings.effort : 'low'
     choose({
@@ -215,7 +221,7 @@ export function BudgetChat({
         <div>
           <p className="text-xs text-muted-foreground">{plan}</p>
           <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            Budget chat
+            {m.chat_title()}
           </h1>
         </div>
         {messages.length > 0 && (
@@ -228,7 +234,7 @@ export function BudgetChat({
             }}
           >
             <SquarePen data-icon="inline-start" />
-            New chat
+            {m.chat_new()}
           </Button>
         )}
       </header>
@@ -244,22 +250,21 @@ export function BudgetChat({
                   <MessageCircle className="size-6!" />
                 </EmptyMedia>
                 <EmptyTitle className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-                  Where did my money go?
+                  {m.chat_empty_title()}
                 </EmptyTitle>
                 <EmptyDescription>
-                  Ask about this month’s spending and how it compares with last
-                  month.
+                  {m.chat_empty_description()}
                 </EmptyDescription>
               </EmptyHeader>
               {!connected && (
                 <EmptyContent>
                   <Button asChild>
                     <Link to="/settings" search={{ fromChat: planId }}>
-                      Connect OpenRouter
+                      {m.chat_connect()}
                     </Link>
                   </Button>
                   <EmptyDescription>
-                    Questions use your own OpenRouter account and credits.
+                    {m.chat_own_account_note()}
                   </EmptyDescription>
                 </EmptyContent>
               )}
@@ -271,7 +276,7 @@ export function BudgetChat({
                   <MessageScrollerContent
                     className="gap-6 py-5"
                     role="log"
-                    aria-label="Budget conversation"
+                    aria-label={m.chat_conversation_label()}
                     aria-busy={busy}
                   >
                     {messages.map((message) => (
@@ -309,7 +314,7 @@ export function BudgetChat({
                         <Marker>
                           <LoaderCircle className="animate-spin" />
                           <MarkerContent className="shimmer motion-reduce:shimmer-none">
-                            Reading your spending…
+                            {m.chat_reading_spending()}
                           </MarkerContent>
                         </Marker>
                       </MessageScrollerItem>
@@ -317,11 +322,11 @@ export function BudgetChat({
                     {error && !busy && (
                       <MessageScrollerItem messageId="error">
                         <Alert variant="destructive">
-                          <AlertTitle>No answer received</AlertTitle>
+                          <AlertTitle>{m.chat_no_answer_title()}</AlertTitle>
                           <AlertDescription>
-                            {error.message.includes('Connect OpenRouter')
-                              ? 'Connect OpenRouter in Account settings, then try again.'
-                              : 'Check your OpenRouter connection and credits, then try again.'}
+                            {error.message === NOT_CONNECTED_ERROR
+                              ? m.chat_no_answer_not_connected()
+                              : m.chat_no_answer_check_credits()}
                           </AlertDescription>
                           <AlertAction>
                             <Button
@@ -330,7 +335,7 @@ export function BudgetChat({
                               onClick={() => void reload()}
                             >
                               <RotateCw data-icon="inline-start" />
-                              Retry
+                              {m.chat_retry()}
                             </Button>
                           </AlertAction>
                         </Alert>
@@ -351,9 +356,9 @@ export function BudgetChat({
         {messages.length === 0 && (
           <div
             className="flex scroll-fade-x gap-2 overflow-x-auto overscroll-x-contain no-scrollbar sm:flex-wrap sm:justify-center"
-            aria-label="Suggested questions"
+            aria-label={m.chat_suggested_questions()}
           >
-            {suggestions.map((suggestion) => (
+            {suggestions().map((suggestion) => (
               <Button
                 key={suggestion}
                 variant="outline"
@@ -375,10 +380,10 @@ export function BudgetChat({
           {/* Only the send button is ever disabled here; it should not dim the whole field. */}
           <InputGroup className="bg-card shadow-xs has-disabled:bg-card has-disabled:opacity-100 dark:has-disabled:bg-input/30">
             <InputGroupTextarea
-              aria-label="Budget question"
+              aria-label={m.chat_question_label()}
               maxLength={2000}
               rows={2}
-              placeholder="Ask about your spending…"
+              placeholder={m.chat_question_placeholder()}
               className="max-h-40 min-h-14 p-3"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -400,7 +405,7 @@ export function BudgetChat({
                     size="sm"
                     variant="ghost"
                     className="text-foreground"
-                    aria-label={`Model: ${current.name}`}
+                    aria-label={m.chat_model_label({ model: current.name })}
                   >
                     {current.name}
                     <ChevronDown />
@@ -411,7 +416,7 @@ export function BudgetChat({
                     value={current.id}
                     onValueChange={chooseModel}
                   >
-                    {[...new Set(models.map((m) => m.provider))].map(
+                    {[...new Set(models.map((item) => item.provider))].map(
                       (provider, index) => (
                         <Fragment key={provider}>
                           {index > 0 && <DropdownMenuSeparator />}
@@ -427,8 +432,10 @@ export function BudgetChat({
                                   <span className="flex flex-col">
                                     {item.name}
                                     <span className="text-xs text-muted-foreground">
-                                      {usd(item.price[0])} in ·{' '}
-                                      {usd(item.price[1])} out per 1M tokens
+                                      {m.chat_model_price({
+                                        input: usd(item.price[0]),
+                                        output: usd(item.price[1]),
+                                      })}
                                     </span>
                                   </span>
                                 </DropdownMenuRadioItem>
@@ -447,18 +454,22 @@ export function BudgetChat({
                       size="sm"
                       variant="ghost"
                       className="text-foreground"
-                      aria-label={`Thinking effort: ${effortNames[settings.effort as ReasoningLevel]}`}
+                      aria-label={m.chat_effort_label({
+                        effort: effortName(settings.effort as ReasoningLevel),
+                      })}
                     >
                       <span className="text-muted-foreground max-sm:hidden">
-                        Effort
+                        {m.chat_effort()}
                       </span>
-                      {effortNames[settings.effort as ReasoningLevel]}
+                      {effortName(settings.effort as ReasoningLevel)}
                       <ChevronDown />
                     </InputGroupButton>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-40">
                     <DropdownMenuGroup>
-                      <DropdownMenuLabel>Thinking effort</DropdownMenuLabel>
+                      <DropdownMenuLabel>
+                        {m.chat_thinking_effort()}
+                      </DropdownMenuLabel>
                       <DropdownMenuRadioGroup
                         value={settings.effort}
                         onValueChange={(next) =>
@@ -467,7 +478,7 @@ export function BudgetChat({
                       >
                         {current.efforts.map((level) => (
                           <DropdownMenuRadioItem key={level} value={level}>
-                            {effortNames[level]}
+                            {effortName(level)}
                           </DropdownMenuRadioItem>
                         ))}
                       </DropdownMenuRadioGroup>
@@ -480,7 +491,7 @@ export function BudgetChat({
                   size="icon-sm"
                   variant="default"
                   className="ml-auto rounded-full"
-                  aria-label="Stop answer"
+                  aria-label={m.chat_stop()}
                   onClick={stop}
                 >
                   <Square className="fill-current" />
@@ -492,7 +503,7 @@ export function BudgetChat({
                   variant="default"
                   className="ml-auto rounded-full"
                   disabled={!draft.trim()}
-                  aria-label="Send question"
+                  aria-label={m.chat_send()}
                 >
                   <ArrowUp />
                 </InputGroupButton>
@@ -502,8 +513,7 @@ export function BudgetChat({
         </form>
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="size-4 shrink-0" />
-          Read-only. Sending shares recent chat and two months of category
-          totals with OpenRouter and the model’s provider.
+          {m.chat_privacy_note()}
         </p>
       </div>
     </main>
@@ -554,7 +564,7 @@ function Reply({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={copied ? 'Copied' : 'Copy answer'}
+                  aria-label={copied ? m.chat_copied() : m.chat_copy_answer()}
                   onClick={() => {
                     void navigator.clipboard.writeText(text).then(() => {
                       setCopied(true)
@@ -565,7 +575,9 @@ function Reply({
                   {copied ? <Check /> : <Copy />}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{copied ? 'Copied' : 'Copy'}</TooltipContent>
+              <TooltipContent>
+                {copied ? m.chat_copied() : m.chat_copy()}
+              </TooltipContent>
             </Tooltip>
             {onRetry && (
               <Tooltip>
@@ -573,13 +585,13 @@ function Reply({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Ask again"
+                    aria-label={m.chat_ask_again()}
                     onClick={onRetry}
                   >
                     <RotateCw />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Ask again</TooltipContent>
+                <TooltipContent>{m.chat_ask_again()}</TooltipContent>
               </Tooltip>
             )}
           </MessageFooter>
@@ -596,7 +608,7 @@ function Reasoning({ text, running }: { text: string; running: boolean }) {
       <TraceIcon>
         {running ? <LoaderCircle className="animate-spin" /> : <CircleCheck />}
       </TraceIcon>
-      <TraceTitle>{running ? 'Thinking' : 'Thought'}</TraceTitle>
+      <TraceTitle>{running ? m.chat_thinking() : m.chat_thought()}</TraceTitle>
     </TraceLine>
   )
   if (!text.trim()) return line

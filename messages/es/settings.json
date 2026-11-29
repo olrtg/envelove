@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "settings_title": "Configuración de la cuenta",
+  "settings_language_title": "Idioma",
+  "settings_language_description": "El idioma que Envelove usa en todos tus dispositivos. Los montos y las fechas siguen el país de cada Plan.",
+  "settings_language_label": "Idioma de la app",
+  "settings_language_failed": "No se pudo guardar tu idioma. Inténtalo de nuevo.",
+  "settings_ai_title": "Conexiones de IA",
+  "settings_ai_description": "Se usan en todos tus Planes. Las demás personas de este servidor administran sus propias conexiones.",
+  "settings_openrouter_description": "Paga el chat del presupuesto con tus créditos de OpenRouter.",
+  "settings_connected": "Conectado",
+  "settings_not_connected": "No conectado",
+  "settings_disconnect_note_before": "Al desconectar se elimina la clave de Envelove de todos tus Planes. Para revocarla en el proveedor, visita",
+  "settings_openrouter_key_settings": "la configuración de claves de OpenRouter",
+  "settings_authorize_note": "Autoriza a Envelove en OpenRouter. Tu servidor autoalojado guarda cifrada la clave emitida; no necesitas pegar ninguna clave aquí.",
+  "settings_preview_disabled": "Las conexiones reales están desactivadas en la vista previa con inicio de sesión automático.",
+  "settings_shares_data": "Solo se comparten datos del presupuesto al enviar una pregunta en el chat.",
+  "settings_disconnect": "Desconectar OpenRouter",
+  "settings_connect": "Conectar OpenRouter",
+  "settings_connection_failed": "La conexión no terminó. Inténtalo de nuevo.",
+  "settings_update_failed": "No se pudo actualizar tu conexión. Revisa la configuración del servidor e inténtalo de nuevo.",
+  "settings_back_to_chat": "Volver al chat del presupuesto"
+}

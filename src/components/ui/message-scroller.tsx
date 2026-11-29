@@ -9,6 +9,7 @@ import { cn } from '#/lib/utils'
 
 import { Button } from '#/components/ui/button.tsx'
 import { ArrowDownIcon } from 'lucide-react'
+import { m } from '#/paraglide/messages'
 
 function MessageScrollerProvider(
   props: React.ComponentProps<typeof MessageScrollerPrimitive.Provider>,
@@ -107,7 +108,9 @@ function MessageScrollerButton({
         <>
           <ArrowDownIcon />
           <span className="sr-only">
-            {direction === 'end' ? 'Scroll to end' : 'Scroll to start'}
+            {direction === 'end'
+              ? m.ui_scroll_to_end()
+              : m.ui_scroll_to_start()}
           </span>
         </>
       )}

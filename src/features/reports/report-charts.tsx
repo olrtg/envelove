@@ -17,6 +17,7 @@ import {
 } from '#/components/ui/chart'
 import { formatPlanMonth } from '#/features/plans/plan-month'
 import type { PlanMonth } from '#/features/plans/plan-month'
+import { m } from '#/paraglide/messages'
 
 type Slice = { id: string; name: string; value: number }
 
@@ -40,7 +41,7 @@ export function SpendingRing({
       <ChartContainer
         config={{}}
         className="aspect-square"
-        aria-label="Share of spending"
+        aria-label={m.reports_share_of_spending()}
         role="group"
       >
         {/* Render sectors directly so the first server response includes the ring. */}
@@ -86,7 +87,9 @@ export function SpendingRing({
         </Surface>
       </ChartContainer>
       <div className="pointer-events-none absolute inset-[18%] flex flex-col items-center justify-center text-center">
-        <span className="text-xs text-muted-foreground">Total spending</span>
+        <span className="text-xs text-muted-foreground">
+          {m.reports_total_spending()}
+        </span>
         <strong className="max-w-full break-words font-heading text-2xl tabular-nums">
           {label}
         </strong>
@@ -95,11 +98,11 @@ export function SpendingRing({
   )
 }
 
-const balanceConfig = {
-  assets: { label: 'Assets', color: seriesColor(0) },
-  debts: { label: 'Debts', color: seriesColor(1) },
-  net: { label: 'Net worth', color: 'var(--foreground)' },
-}
+const balanceConfig = () => ({
+  assets: { label: m.reports_assets(), color: seriesColor(0) },
+  debts: { label: m.reports_debts(), color: seriesColor(1) },
+  net: { label: m.reports_net_worth(), color: 'var(--foreground)' },
+})
 
 export function BalanceChart({
   points,
@@ -115,12 +118,12 @@ export function BalanceChart({
 }) {
   return (
     <ChartContainer
-      config={balanceConfig}
+      config={balanceConfig()}
       className="mt-4 aspect-[3/1] min-h-44 w-full"
     >
       <ComposedChart
         accessibilityLayer
-        title="Monthly assets, debts, and net worth. See the table below for monthly balances."
+        title={m.reports_balance_chart_title()}
         data={points.map((p) => ({
           ...p,
           month: formatPlanMonth(p.month),
@@ -152,21 +155,21 @@ export function BalanceChart({
         />
         <Bar
           dataKey="assets"
-          name="Assets"
+          name={m.reports_assets()}
           stackId="balance"
           fill="var(--color-assets)"
           isAnimationActive={false}
         />
         <Bar
           dataKey="debts"
-          name="Debts"
+          name={m.reports_debts()}
           stackId="balance"
           fill="var(--color-debts)"
           isAnimationActive={false}
         />
         <Line
           dataKey="net"
-          name="Net worth"
+          name={m.reports_net_worth()}
           stroke="var(--color-net)"
           strokeWidth={2}
           dot={{ r: 2.5, fill: 'var(--color-net)' }}

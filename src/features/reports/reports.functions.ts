@@ -11,6 +11,7 @@ import {
 } from '#/features/plans/plan-month'
 import { transactionDateSchema } from '#/features/transactions/transaction.schemas'
 import { requireUser } from '#/lib/auth-session.server'
+import { m } from '#/paraglide/messages'
 import {
   netWorth,
   reportOptions,
@@ -44,7 +45,7 @@ export const getReportWorkspace = createServerFn({ method: 'GET' })
     const options = reportOptions(data.planId, owner)
     if (!options) {
       setResponseStatus(404)
-      throw new Error('Plan not found')
+      throw new Error(m.reports_plan_not_found())
     }
     const to = monthOfDate(data.today)
     const buckets = spendingTotals(owner, {

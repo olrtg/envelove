@@ -15,6 +15,7 @@ import {
 import { Label } from '#/components/ui/label'
 import { getAuthSession } from '#/lib/auth.functions'
 import { authClient } from '#/lib/auth-client'
+import { m } from '#/paraglide/messages'
 
 export const Route = createFileRoute('/login')({
   beforeLoad: async () => {
@@ -25,7 +26,7 @@ export const Route = createFileRoute('/login')({
     }
   },
   head: () => ({
-    meta: [{ title: 'Sign in · Envelove' }],
+    meta: [{ title: m.auth_page_title() }],
   }),
   component: Login,
 })
@@ -56,7 +57,7 @@ function Login() {
       setOtp('')
       setSentTo(targetEmail)
     } catch {
-      setError('Could not send the code. Try again.')
+      setError(m.auth_send_failed())
     } finally {
       setIsSending(false)
     }
@@ -86,7 +87,7 @@ function Login() {
 
       await navigate({ to: '/' })
     } catch {
-      setError('The code is incorrect or expired.')
+      setError(m.auth_code_invalid())
     } finally {
       setIsVerifying(false)
     }
@@ -102,13 +103,13 @@ function Login() {
     <main className="flex min-h-svh items-center justify-center p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Sign in to Envelove</CardTitle>
+          <CardTitle>{m.auth_title()}</CardTitle>
         </CardHeader>
         <CardContent>
           {sentTo ? (
             <form className="grid gap-5" onSubmit={handleCodeSubmit}>
               <div className="grid gap-2">
-                <Label htmlFor="otp">Verification code</Label>
+                <Label htmlFor="otp">{m.auth_code_label()}</Label>
                 <InputOTP
                   aria-invalid={Boolean(error)}
                   autoComplete="one-time-code"
@@ -141,10 +142,10 @@ function Login() {
                 {isVerifying ? (
                   <>
                     <LoaderCircle className="animate-spin" />
-                    Verifying…
+                    {m.auth_verifying()}
                   </>
                 ) : (
-                  'Verify'
+                  m.auth_verify()
                 )}
               </Button>
 
@@ -155,17 +156,17 @@ function Login() {
                   type="button"
                   variant="ghost"
                 >
-                  {isSending ? 'Sending…' : 'Resend code'}
+                  {isSending ? m.auth_sending() : m.auth_resend_code()}
                 </Button>
                 <Button onClick={changeEmail} type="button" variant="ghost">
-                  Change email
+                  {m.auth_change_email()}
                 </Button>
               </div>
             </form>
           ) : (
             <form className="grid gap-5" onSubmit={handleEmailSubmit}>
               <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{m.auth_email_label()}</Label>
                 <Input
                   autoComplete="email"
                   autoFocus
@@ -184,10 +185,10 @@ function Login() {
                 {isSending ? (
                   <>
                     <LoaderCircle className="animate-spin" />
-                    Sending…
+                    {m.auth_sending()}
                   </>
                 ) : (
-                  'Send code'
+                  m.auth_send_code()
                 )}
               </Button>
             </form>

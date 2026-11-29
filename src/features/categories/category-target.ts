@@ -6,6 +6,7 @@ import {
 } from '#/features/plans/plan-month'
 import type { PlanMonth } from '#/features/plans/plan-month'
 import { transactionDateSchema } from '#/features/transactions/transaction.schemas'
+import { m } from '#/paraglide/messages'
 
 export const targetSchema = z
   .object({
@@ -17,25 +18,81 @@ export const targetSchema = z
     due: transactionDateSchema.nullable(),
     repeatMonths: z.number().int().min(0).max(132),
   })
-  .refine((t) => {
-    if (
-      t.behavior === 'Have a balance of' &&
-      (t.frequency !== 'Custom' || t.repeatMonths !== 0)
-    )
-      return false
-    if (t.frequency === 'Weekly' && t.day > 6) return false
-    if (t.frequency === 'Weekly' || t.frequency === 'Monthly')
-      return t.due === null && t.repeatMonths === 0
-    if (!t.due) return t.behavior === 'Have a balance of'
-    return (
-      monthOfDate(t.due) >= monthOfDate(t.start) &&
-      (t.frequency === 'Yearly'
-        ? t.repeatMonths === 12
-        : t.repeatMonths <= 11 || t.repeatMonths % 12 === 0)
-    )
-  }, 'Choose a valid target date and repeat interval.')
+  .refine(
+    (t) => {
+      if (
+        t.behavior === 'Have a balance of' &&
+        (t.frequency !== 'Custom' || t.repeatMonths !== 0)
+      )
+        return false
+      if (t.frequency === 'Weekly' && t.day > 6) return false
+      if (t.frequency === 'Weekly' || t.frequency === 'Monthly')
+        return t.due === null && t.repeatMonths === 0
+      if (!t.due) return t.behavior === 'Have a balance of'
+      return (
+        monthOfDate(t.due) >= monthOfDate(t.start) &&
+        (t.frequency === 'Yearly'
+          ? t.repeatMonths === 12
+          : t.repeatMonths <= 11 || t.repeatMonths % 12 === 0)
+      )
+    },
+    { error: () => m.targets_invalid_schedule() },
+  )
 
 export type CategoryTarget = z.infer<typeof targetSchema>
+
+// Stored frequencies and behaviors stay English; these label them for display.
+export function targetFrequencyLabel(frequency: CategoryTarget['frequency']) {
+  switch (frequency) {
+    case 'Weekly':
+      return m.targets_frequency_weekly()
+    case 'Monthly':
+      return m.targets_frequency_monthly()
+    case 'Yearly':
+      return m.targets_frequency_yearly()
+    case 'Custom':
+      return m.targets_frequency_custom()
+  }
+}
+
+export function targetKindLabel(frequency: CategoryTarget['frequency']) {
+  switch (frequency) {
+    case 'Weekly':
+      return m.targets_kind_weekly()
+    case 'Monthly':
+      return m.targets_kind_monthly()
+    case 'Yearly':
+      return m.targets_kind_yearly()
+    case 'Custom':
+      return m.targets_kind_custom()
+  }
+}
+
+export function targetBehaviorLabel(behavior: CategoryTarget['behavior']) {
+  switch (behavior) {
+    case 'Set aside':
+      return m.targets_behavior_set_aside()
+    case 'Fill up to':
+      return m.targets_behavior_fill_up_to()
+    case 'Have a balance of':
+      return m.targets_behavior_have_balance()
+  }
+}
+
+export function targetSummary(
+  behavior: CategoryTarget['behavior'],
+  amount: string,
+) {
+  switch (behavior) {
+    case 'Set aside':
+      return m.targets_summary_set_aside({ amount })
+    case 'Fill up to':
+      return m.targets_summary_fill_up_to({ amount })
+    case 'Have a balance of':
+      return m.targets_summary_have_balance({ amount })
+  }
+}
+
 type MonthAmounts = { assigned: number; carryover: number; available: number }
 
 export function targetProgress(
@@ -81,16 +138,16 @@ export function targetProgress(
   } else {
     if (t.behavior === 'Fill up to' && start <= monthOfDate(today))
       prior = history.get(start)?.carryover ?? 0
-    for (const [m, b] of history)
-      if (m >= start && m < month) prior += b.assigned
+    for (const [key, b] of history)
+      if (key >= start && key < month) prior += b.assigned
   }
   const needed = Math.max(0, total - prior)
   const monthly = Math.ceil(needed / monthsLeft / step) * step
   const optional = t.behavior === 'Have a balance of' && !t.due
   // The row shows the whole target period; the inspector asks only for this month.
   let earlierSpending = 0
-  for (const [m, b] of history)
-    if (m >= start && m < month)
+  for (const [key, b] of history)
+    if (key >= start && key < month)
       earlierSpending += b.carryover + b.assigned - b.available
   const lastDay = Number(lastDayOfMonth(month).slice(-2))
   return {

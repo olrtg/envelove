@@ -5,6 +5,9 @@ import { Redo2, Undo2 } from 'lucide-react'
 import { Toaster, toast } from 'sonner'
 import { Button } from '#/components/ui/button'
 import { useAmountsHidden } from '#/hooks/use-amount-privacy'
+import { formatCurrencyForCountry } from '#/lib/country-profiles'
+import { m } from '#/paraglide/messages'
+import type { HistoryReceipt, HistorySummary } from './history.schemas'
 import { reverseSavedAction } from './history.functions'
 import {
   changed,
@@ -21,15 +24,120 @@ import {
   stackFor,
 } from './history-state'
 
+function actionLabel(action: string) {
+  switch (action) {
+    case 'setCategoryAssigned':
+      return m.history_set_category_assigned()
+    case 'changeTarget':
+      return m.history_change_target()
+    case 'fundTarget':
+      return m.history_fund_target()
+    case 'moveMoney':
+      return m.history_move_money()
+    case 'createAccount':
+      return m.history_create_account()
+    case 'updateAccount':
+      return m.history_update_account()
+    case 'createCategoryGroup':
+      return m.history_create_category_group()
+    case 'updateCategoryGroupName':
+      return m.history_update_category_group_name()
+    case 'createCategory':
+      return m.history_create_category()
+    case 'updateCategoryName':
+      return m.history_update_category_name()
+    case 'updateCategoryHidden':
+      return m.history_update_category_hidden()
+    case 'reorderCategoryGroups':
+      return m.history_reorder_category_groups()
+    case 'moveCategory':
+      return m.history_move_category()
+    case 'deleteCategory':
+      return m.history_delete_category()
+    case 'deleteCategoryGroup':
+      return m.history_delete_category_group()
+    case 'createPayee':
+      return m.history_create_payee()
+    case 'renamePayee':
+      return m.history_rename_payee()
+    case 'deletePayee':
+      return m.history_delete_payee()
+    case 'updatePlanSettings':
+      return m.history_update_plan_settings()
+    case 'reconcileAccount':
+      return m.history_reconcile_account()
+    case 'createTransaction':
+      return m.history_create_transaction()
+    case 'updateTransaction':
+      return m.history_update_transaction()
+    case 'deleteTransaction':
+      return m.history_delete_transaction()
+    default:
+      return action
+  }
+}
+
+function describeSummary(summary: HistorySummary) {
+  if (summary.kind === 'combinePayees')
+    return m.history_combine_payees({
+      count: summary.count,
+      name: summary.name,
+    })
+  if (summary.kind === 'bulkTransactions')
+    return summary.deleted
+      ? m.history_bulk_delete_transactions({ count: summary.count })
+      : m.history_bulk_update_transactions({ count: summary.count })
+  const label = actionLabel(summary.action)
+  let description = summary.names.length
+    ? m.history_description_names({ label, names: summary.names.join(', ') })
+    : label
+  const { money, assignments = [] } = summary
+  if (!money) return description
+  const format = (amount: number) =>
+    formatCurrencyForCountry(
+      amount / 1000,
+      money.countryCode,
+      money.currencyCode,
+    )
+  for (const assignment of assignments) {
+    description = m.history_description_assignment({
+      description,
+      before: format(assignment.before),
+      after: format(assignment.after),
+      month: assignment.month,
+    })
+  }
+  return description
+}
+
+// Receipts store what happened, so each viewer reads it in their language.
+function describe(receipt: HistoryReceipt) {
+  return receipt.summary
+    ? describeSummary(receipt.summary)
+    : (receipt.description ?? '')
+}
+
+function describeTop(stack: HistoryReceipt[] | undefined) {
+  const receipt = stack?.at(-1)
+  return receipt && describe(receipt)
+}
+
 function HistoryMessage({
   direction,
-  description,
+  receipt,
 }: {
   direction: 'undo' | 'redo'
-  description: string
+  receipt: HistoryReceipt
 }) {
   const hidden = useAmountsHidden()
-  return `${direction === 'undo' ? 'Undid' : 'Redid'}${hidden ? ' last change' : `: ${description}`}.`
+  if (hidden)
+    return direction === 'undo'
+      ? m.history_undid_hidden()
+      : m.history_redid_hidden()
+  const description = describe(receipt)
+  return direction === 'undo'
+    ? m.history_undid({ description })
+    : m.history_redid({ description })
 }
 
 export function HistoryControls({ planId }: { planId?: string }) {
@@ -86,21 +194,20 @@ export function HistoryControls({ planId }: { planId?: string }) {
           })
         await refresh()
       } catch {
-        toast.error('The change was saved. Reload to refresh the view.')
+        toast.error(m.history_view_refresh_failed())
       }
-      toast.success(
-        <HistoryMessage
-          direction={direction}
-          description={entry.description}
-        />,
-      )
+      toast.success(<HistoryMessage direction={direction} receipt={entry} />)
     }
     try {
       const ids = historyRequestIds()
       await exclusive(() => requestWithRetry(() => run(ids)))
     } catch (error) {
+      const message =
+        error instanceof Error ? error.message : m.common_request_failed()
       toast.error(
-        `Couldn't ${direction}: ${error instanceof Error ? error.message : 'Request failed'}`,
+        direction === 'undo'
+          ? m.history_undo_failed({ error: message })
+          : m.history_redo_failed({ error: message }),
       )
     }
   }
@@ -133,29 +240,29 @@ export function HistoryControls({ planId }: { planId?: string }) {
         <div
           className="flex gap-1 md:absolute md:right-4 md:top-4"
           role="group"
-          aria-label="Plan history"
+          aria-label={m.history_group_label()}
         >
           <Button
             variant="outline"
             size="sm"
             disabled={blocked || !stack?.undo.length}
             onClick={() => void reverse('undo')}
-            title={hidden ? undefined : stack?.undo.at(-1)?.description}
+            title={hidden ? undefined : describeTop(stack?.undo)}
             aria-keyshortcuts="Control+z Meta+z"
           >
             <Undo2 data-icon="inline-start" />
-            Undo
+            {m.common_undo()}
           </Button>
           <Button
             variant="outline"
             size="sm"
             disabled={blocked || !stack?.redo.length}
             onClick={() => void reverse('redo')}
-            title={hidden ? undefined : stack?.redo.at(-1)?.description}
+            title={hidden ? undefined : describeTop(stack?.redo)}
             aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y"
           >
             <Redo2 data-icon="inline-start" />
-            Redo
+            {m.common_redo()}
           </Button>
           {pendingRetry() && (
             <Button
@@ -167,12 +274,14 @@ export function HistoryControls({ planId }: { planId?: string }) {
                     if (retry) await requestWithRetry(retry)
                     await refresh()
                   } catch (error) {
-                    toast.error(String(error))
+                    toast.error(
+                      error instanceof Error ? error.message : String(error),
+                    )
                   }
                 })
               }
             >
-              Retry save
+              {m.history_retry_save()}
             </Button>
           )}
         </div>

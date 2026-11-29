@@ -1,0 +1,10 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "ui_close": "Cerrar",
+  "ui_sidebar": "Barra lateral",
+  "ui_sidebar_description": "Muestra la barra lateral en móviles.",
+  "ui_toggle_sidebar": "Mostrar u ocultar la barra lateral",
+  "ui_loading": "Cargando",
+  "ui_scroll_to_end": "Ir al final",
+  "ui_scroll_to_start": "Ir al inicio"
+}

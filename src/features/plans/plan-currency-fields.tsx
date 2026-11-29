@@ -17,11 +17,26 @@ import {
   getCountryProfile,
 } from '#/lib/country-profiles'
 import type { CountryCode, CurrencyCode } from '#/lib/country-profiles'
+import { m } from '#/paraglide/messages'
+import { getLocale } from '#/paraglide/runtime'
 
-let options: ReturnType<typeof buildCountryOptions> | undefined
-function buildCountryOptions() {
-  const names = new Intl.DisplayNames('en', { type: 'region' })
-  const collator = new Intl.Collator('en')
+// Country names and their order follow the app language.
+const optionsByLocale = new Map<
+  string,
+  ReturnType<typeof buildCountryOptions>
+>()
+function countryOptions() {
+  const locale = getLocale()
+  let options = optionsByLocale.get(locale)
+  if (!options) {
+    options = buildCountryOptions(locale)
+    optionsByLocale.set(locale, options)
+  }
+  return options
+}
+function buildCountryOptions(locale: string) {
+  const names = new Intl.DisplayNames(locale, { type: 'region' })
+  const collator = new Intl.Collator(locale)
   const items = countryCodes.map((value) => ({
     value,
     label: names.of(value) ?? value,
@@ -44,15 +59,17 @@ export function PlanCurrencyFields({
   return (
     <>
       <Field ref={container}>
-        <FieldLabel htmlFor="plan-country">Country or territory</FieldLabel>
+        <FieldLabel htmlFor="plan-country">
+          {m.plans_country_label()}
+        </FieldLabel>
         <SearchableSelect
           id="plan-country"
           pageSize={24}
           container={container}
-          groups={(options ??= buildCountryOptions())}
+          groups={countryOptions()}
           value={country}
-          emptyMessage="No matching countries"
-          placeholder="Search countries and territories"
+          emptyMessage={m.plans_country_empty()}
+          placeholder={m.plans_country_placeholder()}
           onChange={(value) => {
             const next = value as CountryCode
             if (next !== country)
@@ -65,7 +82,9 @@ export function PlanCurrencyFields({
       </Field>
       {choices.length > 1 || (currency && currency !== choices[0]) ? (
         <Field>
-          <FieldLabel htmlFor="plan-currency">Currency</FieldLabel>
+          <FieldLabel htmlFor="plan-currency">
+            {m.plans_currency_label()}
+          </FieldLabel>
           <Select
             value={currency}
             onValueChange={(value) =>
@@ -73,7 +92,7 @@ export function PlanCurrencyFields({
             }
           >
             <SelectTrigger id="plan-currency" className="w-full">
-              <SelectValue placeholder="Choose a currency" />
+              <SelectValue placeholder={m.plans_currency_placeholder()} />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -90,7 +109,7 @@ export function PlanCurrencyFields({
           </Select>
           {!currencies.length && (
             <FieldDescription>
-              This territory has no official currency. Choose one for your plan.
+              {m.plans_no_official_currency()}
             </FieldDescription>
           )}
         </Field>
@@ -98,7 +117,7 @@ export function PlanCurrencyFields({
       {currency && !hidden && (
         <div className="rounded-lg border bg-muted/50 p-3">
           <p className="text-xs text-muted-foreground">
-            Local preview · {currency}
+            {m.plans_local_preview({ currency })}
           </p>
           <p className="mt-1 font-medium">
             {formatCurrencyForCountry(123456.789, country, currency)}

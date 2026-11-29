@@ -1,0 +1,80 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "reports_title": "Reportes",
+  "reports_nav_label": "Reportes",
+  "reports_spending_breakdown": "Desglose de gastos",
+  "reports_net_worth_report": "Patrimonio neto",
+  "reports_spending_description": "Mira a dónde se fue tu dinero y qué transacciones forman cada parte.",
+  "reports_net_worth_description": "Sigue el valor de tus cuentas después de restar lo que debes.",
+  "reports_date_range": "Rango de fechas",
+  "reports_range_this_month": "Este mes",
+  "reports_range_last_months": "Últimos {count} meses",
+  "reports_range_year_to_date": "En lo que va del año",
+  "reports_range_last_year": "Año pasado",
+  "reports_range_all": "Todas las fechas",
+  "reports_range_custom": "Fechas personalizadas",
+  "reports_from": "Desde",
+  "reports_through": "Hasta",
+  "reports_all_accounts": "Todas las cuentas",
+  "reports_account_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} cuenta",
+        "countPlural=other": "{count} cuentas"
+      }
+    }
+  ],
+  "reports_all_categories": "Todas las categorías",
+  "reports_category_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} categoría",
+        "countPlural=other": "{count} categorías"
+      }
+    }
+  ],
+  "reports_select_all": "Seleccionar todo",
+  "reports_deselect_all": "Deseleccionar todo",
+  "reports_load_failed": "No se pudo cargar el reporte.",
+  "reports_loading": "Cargando reporte…",
+  "reports_retry": "Reintentar",
+  "reports_total_spending": "Gasto total",
+  "reports_spending_by_category": "Gastos por categoría",
+  "reports_spending_by_group": "Gastos por grupo",
+  "reports_group_by_label": "Agrupar gastos por",
+  "reports_group_by_categories": "Categorías",
+  "reports_group_by_groups": "Grupos",
+  "reports_no_spending": "Ningún gasto coincide con estos filtros.",
+  "reports_positive_inflows": "Ingresos positivos",
+  "reports_net_worth_in_month": "Patrimonio neto · {month}",
+  "reports_month_end_balances": "Saldos a fin de mes",
+  "reports_column_month": "Mes",
+  "reports_assets": "Activos",
+  "reports_debts": "Deudas",
+  "reports_net_worth": "Patrimonio neto",
+  "reports_detail_description": [
+    {
+      "declarations": [
+        "input range",
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{range} · {count} transacción",
+        "countPlural=other": "{range} · {count} transacciones"
+      }
+    }
+  ],
+  "reports_transactions_load_failed": "No se pudieron cargar las transacciones.",
+  "reports_transactions_loading": "Cargando transacciones…",
+  "reports_transaction_fallback": "Transacción",
+  "reports_share_of_spending": "Distribución del gasto",
+  "reports_balance_chart_title": "Activos, deudas y patrimonio neto por mes. Consulta la tabla de abajo para ver los saldos mensuales.",
+  "reports_uncategorized": "Sin categoría",
+  "reports_plan_not_found": "No se encontró el Plan"
+}

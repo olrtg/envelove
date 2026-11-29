@@ -1,0 +1,80 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "reports_title": "Reflect",
+  "reports_nav_label": "Reports",
+  "reports_spending_breakdown": "Spending Breakdown",
+  "reports_net_worth_report": "Net Worth",
+  "reports_spending_description": "See where your money went and which transactions made up each share.",
+  "reports_net_worth_description": "Follow the value of your accounts after subtracting what you owe.",
+  "reports_date_range": "Date range",
+  "reports_range_this_month": "This month",
+  "reports_range_last_months": "Last {count} months",
+  "reports_range_year_to_date": "Year to date",
+  "reports_range_last_year": "Last year",
+  "reports_range_all": "All dates",
+  "reports_range_custom": "Custom dates",
+  "reports_from": "From",
+  "reports_through": "Through",
+  "reports_all_accounts": "All accounts",
+  "reports_account_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} account",
+        "countPlural=other": "{count} accounts"
+      }
+    }
+  ],
+  "reports_all_categories": "All categories",
+  "reports_category_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} category",
+        "countPlural=other": "{count} categories"
+      }
+    }
+  ],
+  "reports_select_all": "Select all",
+  "reports_deselect_all": "Deselect all",
+  "reports_load_failed": "Could not load report.",
+  "reports_loading": "Loading report…",
+  "reports_retry": "Retry",
+  "reports_total_spending": "Total spending",
+  "reports_spending_by_category": "Spending by category",
+  "reports_spending_by_group": "Spending by group",
+  "reports_group_by_label": "Group spending by",
+  "reports_group_by_categories": "Categories",
+  "reports_group_by_groups": "Groups",
+  "reports_no_spending": "No spending matches these filters.",
+  "reports_positive_inflows": "Positive inflows",
+  "reports_net_worth_in_month": "Net worth · {month}",
+  "reports_month_end_balances": "Month-end balances",
+  "reports_column_month": "Month",
+  "reports_assets": "Assets",
+  "reports_debts": "Debts",
+  "reports_net_worth": "Net worth",
+  "reports_detail_description": [
+    {
+      "declarations": [
+        "input range",
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{range} · {count} transaction",
+        "countPlural=other": "{range} · {count} transactions"
+      }
+    }
+  ],
+  "reports_transactions_load_failed": "Could not load transactions.",
+  "reports_transactions_loading": "Loading transactions…",
+  "reports_transaction_fallback": "Transaction",
+  "reports_share_of_spending": "Share of spending",
+  "reports_balance_chart_title": "Monthly assets, debts, and net worth. See the table below for monthly balances.",
+  "reports_uncategorized": "Uncategorized",
+  "reports_plan_not_found": "Plan not found"
+}

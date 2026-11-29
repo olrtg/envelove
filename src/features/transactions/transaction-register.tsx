@@ -96,10 +96,13 @@ import {
   SavePreparationError,
 } from '#/features/history/history-state'
 import { getPayeeNameKey } from '#/features/payees/payee.schemas'
+import { m } from '#/paraglide/messages'
+import { getLocale } from '#/paraglide/runtime'
 
 import {
-  accountGroupLabels,
+  accountGroupLabel,
   accountTypeDetails,
+  accountTypeLabel,
 } from '../accounts/account-types'
 import type { AccountType } from '../accounts/account.schemas'
 import {
@@ -124,6 +127,7 @@ import { discardCachedPlanMonths } from '../plans/plan-month-cache'
 import { createTransactionSchema } from './transaction.schemas'
 import { sortRegisterTransactions } from './transfer-logic'
 import {
+  TRANSACTION_CHANGED_ERROR,
   createTransaction,
   getTransactionRegister,
   getRegisterPage,
@@ -132,6 +136,10 @@ import {
   updateTransaction,
 } from './transactions.functions'
 import type { MutationPayload } from './transactions.server'
+import {
+  builtInGroupName,
+  builtInCategoryName,
+} from '#/features/categories/category-names'
 
 type Register = Awaited<ReturnType<typeof getTransactionRegister>>
 
@@ -188,7 +196,7 @@ function categoryDisplayName(
   category: CategoryGroup['categories'][number],
 ) {
   return group.kind === 'inflow'
-    ? `${group.name}: ${category.name}`
+    ? `${builtInGroupName(group)}: ${builtInCategoryName(category)}`
     : category.name
 }
 
@@ -345,10 +353,7 @@ export function TransactionRegister({
         if (!ignore) setSummary(fresh.summary)
       })
       .catch(() => {
-        if (!ignore)
-          setRegisterError(
-            'Could not refresh today’s balances. Reload to try again.',
-          )
+        if (!ignore) setRegisterError(m.transactions_refresh_balances_failed())
       })
     return () => {
       ignore = true
@@ -459,9 +464,7 @@ export function TransactionRegister({
     try {
       await refreshRegister([...savedIds][0])
     } catch {
-      setRegisterError(
-        'Changes saved, but the register could not refresh. Reload to see the latest balances.',
-      )
+      setRegisterError(m.transactions_saved_refresh_failed())
     }
     setHighlightedIds(savedIds)
   }
@@ -492,7 +495,7 @@ export function TransactionRegister({
 
     const editButton = closedDraft.id
       ? document.querySelector<HTMLElement>(
-          `[data-transaction-id="${closedDraft.id}"] [aria-label="Edit Transaction"]`,
+          `[data-transaction-id="${closedDraft.id}"] [data-edit-transaction]`,
         )
       : null
     const target = editButton ?? addButtonRef.current
@@ -529,7 +532,7 @@ export function TransactionRegister({
     if (draft) {
       setDraftError({
         field: null,
-        message: 'Save or cancel the current draft first.',
+        message: m.transactions_finish_draft_first(),
       })
       return
     }
@@ -573,7 +576,7 @@ export function TransactionRegister({
     if (draft) {
       setDraftError({
         field: null,
-        message: 'Save or cancel the current draft first.',
+        message: m.transactions_finish_draft_first(),
       })
       return
     }
@@ -626,7 +629,7 @@ export function TransactionRegister({
     if (hasOutflow === hasInflow) {
       setDraftError({
         field: 'amount',
-        message: 'Enter a positive value in either Outflow or Inflow.',
+        message: m.transactions_amount_one_side(),
       })
       return
     }
@@ -649,7 +652,7 @@ export function TransactionRegister({
     if (outflow === null && inflow === null) {
       setDraftError({
         field: 'amount',
-        message: 'Enter a valid positive amount.',
+        message: m.transactions_amount_positive(),
       })
       return
     }
@@ -670,7 +673,7 @@ export function TransactionRegister({
       const issue = parsed.error.issues.at(0)
       setDraftError({
         field: getDraftField(issue?.path.at(0)),
-        message: issue?.message ?? 'Check this row.',
+        message: issue?.message ?? m.transactions_check_row(),
       })
       return
     }
@@ -728,22 +731,21 @@ export function TransactionRegister({
       }
     } catch (cause) {
       const stale =
-        cause instanceof Error &&
-        cause.message.startsWith('The Transaction changed.')
+        cause instanceof Error && cause.message === TRANSACTION_CHANGED_ERROR
       setDraftError({
         field: null,
-        message:
-          stale ||
-          cause instanceof SavePreparationError ||
-          cause instanceof InterruptedSaveError
+        message: stale
+          ? m.transactions_changed()
+          : cause instanceof SavePreparationError ||
+              cause instanceof InterruptedSaveError
             ? cause.message
-            : 'Could not save this Transaction. Please try again.',
+            : m.transactions_save_failed(),
       })
       if (stale)
         await refreshRegister().catch(() =>
           setDraftError({
             field: null,
-            message: 'Could not refresh this Transaction. Please try again.',
+            message: m.transactions_refresh_failed(),
           }),
         )
     } finally {
@@ -768,42 +770,39 @@ export function TransactionRegister({
       setDeleteTarget(null)
     } catch (cause) {
       const stale =
-        cause instanceof Error &&
-        cause.message.startsWith('The Transaction changed.')
+        cause instanceof Error && cause.message === TRANSACTION_CHANGED_ERROR
       setRegisterError(
-        stale
-          ? cause.message
-          : 'Could not delete this Transaction. Please try again.',
+        stale ? m.transactions_changed() : m.transactions_delete_failed(),
       )
       if (stale)
         await refreshRegister().catch(() =>
-          setRegisterError(
-            'Could not refresh this Transaction. Please try again.',
-          ),
+          setRegisterError(m.transactions_refresh_failed()),
         )
     } finally {
       setIsDeleting(false)
     }
   }
 
-  const title = isPlanRegister ? 'All Accounts' : scope.account.name
+  const title = isPlanRegister
+    ? m.transactions_all_accounts()
+    : scope.account.name
   const deletionIsReconciled = Boolean(
     deleteTarget?.reconciled || deleteTarget?.counterpartReconciled,
   )
   const description = isPlanRegister
-    ? 'Review and manage Transactions across every Account in this Plan.'
+    ? m.transactions_plan_description()
     : scope.account.closed
-      ? 'Historical Transactions are read-only until this Account is reopened.'
-      : accountTypeDetails[scope.account.type].label
+      ? m.transactions_closed_description()
+      : accountTypeLabel(scope.account.type)
   const emptyDescription = isPlanRegister
     ? accounts.length === 0
-      ? 'Add an Account before recording the first Transaction in this Plan.'
+      ? m.transactions_empty_no_accounts()
       : openAccounts.length === 0
-        ? 'This Plan has no Transaction history, and all of its Accounts are Closed.'
-        : 'Add the first entry to start building this Plan’s Account balances.'
+        ? m.transactions_empty_plan_closed()
+        : m.transactions_empty_plan()
     : scope.account.closed
-      ? 'This Account has no Transaction history.'
-      : 'Add the first entry to start building this Account balance.'
+      ? m.transactions_empty_account_closed()
+      : m.transactions_empty_account()
   const accountById = new Map(
     accounts.map((account) => [account.id, account] as const),
   )
@@ -827,7 +826,9 @@ export function TransactionRegister({
           <div className="flex items-center gap-2">
             <h1 className="font-heading text-xl font-semibold">{title}</h1>
             {!isPlanRegister && scope.account.closed && (
-              <span className="text-sm text-muted-foreground">· Closed</span>
+              <span className="text-sm text-muted-foreground">
+                · {m.transactions_closed()}
+              </span>
             )}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -837,8 +838,10 @@ export function TransactionRegister({
                 <span className="inline-flex items-center gap-1">
                   <LockKeyhole aria-hidden className="size-3" />
                   {last
-                    ? 'Last reconciled ' + last.toLocaleString()
-                    : 'Not Yet Reconciled'}
+                    ? m.transactions_last_reconciled({
+                        date: last.toLocaleString(getLocale()),
+                      })
+                    : m.transactions_not_reconciled()}
                 </span>
               )}
           </div>
@@ -884,12 +887,12 @@ export function TransactionRegister({
 
       <div className="flex flex-col">
         <div
-          aria-label="Account balances"
+          aria-label={m.transactions_account_balances()}
           className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b px-3 py-3 sm:gap-x-5 sm:px-6"
         >
           <RegisterBalance
             amount={clearedBalance}
-            label="Cleared Balance"
+            label={m.transactions_cleared_balance()}
             plan={plan}
           />
           <span aria-hidden className="text-muted-foreground">
@@ -897,7 +900,7 @@ export function TransactionRegister({
           </span>
           <RegisterBalance
             amount={unclearedBalance}
-            label="Uncleared Balance"
+            label={m.transactions_uncleared_balance()}
             plan={plan}
           />
           <span aria-hidden className="text-muted-foreground">
@@ -905,7 +908,7 @@ export function TransactionRegister({
           </span>
           <RegisterBalance
             amount={workingBalance}
-            label="Working Balance"
+            label={m.transactions_working_balance()}
             plan={plan}
           />
         </div>
@@ -918,17 +921,17 @@ export function TransactionRegister({
               aria-keyshortcuts="Shift+N"
               onClick={startCreate}
               ref={addButtonRef}
-              title="Add Transaction (Shift+N)"
+              title={m.transactions_add_shortcut()}
               type="button"
             >
               <Plus data-icon="inline-start" />
-              Add Transaction
+              {m.transactions_add()}
             </Button>
           )}
           <Input
             type="search"
-            aria-label="Search transactions"
-            placeholder="Search transactions"
+            aria-label={m.transactions_search()}
+            placeholder={m.transactions_search()}
             maxLength={200}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -941,16 +944,17 @@ export function TransactionRegister({
               className="self-start"
               onClick={() => setHidden(!hidden)}
             >
-              {hidden ? 'View All' : 'Hide Reconciled'}
+              {hidden
+                ? m.transactions_view_all()
+                : m.transactions_hide_reconciled()}
             </Button>
           )}
         </div>
         <Card className="rounded-none border-x-0 shadow-none">
           <CardHeader>
-            <CardTitle>Transactions</CardTitle>
+            <CardTitle>{m.transactions_title()}</CardTitle>
             <CardDescription>
-              Newest entries appear first. Upcoming entries do not affect
-              today&apos;s balances.
+              {m.transactions_card_description()}
             </CardDescription>
           </CardHeader>
           <CardContent className="px-0">
@@ -971,17 +975,15 @@ export function TransactionRegister({
                     })
                   else
                     void refreshRegister(null).catch(() =>
-                      setRegisterError(
-                        'Could not load the newest transactions. Try again.',
-                      ),
+                      setRegisterError(m.transactions_load_newest_failed()),
                     )
                 }}
               >
-                Show newest transactions
+                {m.transactions_show_newest()}
               </Button>
             )}
             {pages.isPending && !draft ? (
-              <p role="status">Loading transactions…</p>
+              <p role="status">{m.transactions_loading()}</p>
             ) : transactions.length === 0 &&
               draft === null &&
               !pages.isError ? (
@@ -992,12 +994,12 @@ export function TransactionRegister({
                   </EmptyMedia>
                   <EmptyTitle>
                     {term || hidden
-                      ? 'No matching transactions'
-                      : 'No Transactions yet'}
+                      ? m.transactions_no_matches()
+                      : m.transactions_empty_title()}
                   </EmptyTitle>
                   <EmptyDescription>
                     {term || hidden
-                      ? 'Try a different search or filter.'
+                      ? m.transactions_try_different_search()
                       : emptyDescription}
                   </EmptyDescription>
                 </EmptyHeader>
@@ -1009,7 +1011,7 @@ export function TransactionRegister({
                       type="button"
                     >
                       <Plus data-icon="inline-start" />
-                      Add Transaction
+                      {m.transactions_add()}
                     </Button>
                   </EmptyContent>
                 )}
@@ -1031,9 +1033,7 @@ export function TransactionRegister({
                   try {
                     await refreshRegister(null)
                   } catch {
-                    setRegisterError(
-                      'Changes saved. Reload the register to see them.',
-                    )
+                    setRegisterError(m.transactions_bulk_saved_refresh_failed())
                   }
                 }}
                 accounts={accounts}
@@ -1085,10 +1085,10 @@ export function TransactionRegister({
                 }
               >
                 {pages.isError
-                  ? 'Could not load transactions · Retry'
+                  ? m.transactions_load_failed_retry()
                   : pages.isFetching
-                    ? 'Loading transactions…'
-                    : 'Load more transactions'}
+                    ? m.transactions_loading()
+                    : m.transactions_load_more()}
               </Button>
             )}
           </CardContent>
@@ -1109,20 +1109,26 @@ export function TransactionRegister({
             <AlertDialogTitle>
               {deletionIsReconciled
                 ? deleteTarget?.transferId
-                  ? 'Delete Reconciled Transfer?'
-                  : 'Delete Reconciled Transaction?'
+                  ? m.transactions_delete_reconciled_transfer_title()
+                  : m.transactions_delete_reconciled_transaction_title()
                 : deleteTarget?.transferId
-                  ? 'Delete this Transfer?'
-                  : 'Delete this Transaction?'}
+                  ? m.transactions_delete_transfer_title()
+                  : m.transactions_delete_transaction_title()}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {deletionIsReconciled
                 ? deleteTarget?.transferId
-                  ? 'Both sides of this transfer will be deleted. Matching transfers have been reconciled and deletion may bring those reconciliations out of balance.'
-                  : 'Deleting a reconciled transaction will bring the reconciliation out of balance.'
+                  ? m.transactions_delete_reconciled_transfer_description()
+                  : m.transactions_delete_reconciled_transaction_description()
                 : deleteTarget?.transferId
-                  ? `This permanently removes the linked Transactions from ${deleteAccount?.name ?? 'this Account'} and ${deleteCounterpartAccount?.name ?? 'the other Account'} and may change both balances.`
-                  : 'This permanently removes the entry and may change the Account balances.'}
+                  ? m.transactions_delete_transfer_description({
+                      account:
+                        deleteAccount?.name ?? m.transactions_this_account(),
+                      otherAccount:
+                        deleteCounterpartAccount?.name ??
+                        m.transactions_other_account(),
+                    })
+                  : m.transactions_delete_transaction_description()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {registerError && (
@@ -1132,7 +1138,9 @@ export function TransactionRegister({
           )}
 
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>
+              {m.common_cancel()}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={isDeleting}
               onClick={(event) => {
@@ -1143,12 +1151,12 @@ export function TransactionRegister({
             >
               {isDeleting && <Spinner data-icon="inline-start" />}
               {isDeleting
-                ? 'Deleting…'
+                ? m.transactions_deleting()
                 : deletionIsReconciled
-                  ? 'Delete'
+                  ? m.common_delete()
                   : deleteTarget?.transferId
-                    ? 'Delete Transfer'
-                    : 'Delete Transaction'}
+                    ? m.transactions_delete_transfer()
+                    : m.transactions_delete_transaction()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1164,23 +1172,29 @@ export function TransactionRegister({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {warning === 'transfer'
-                ? 'Save Changes to Reconciled Transfer'
+                ? m.transactions_save_reconciled_transfer_title()
                 : warning === 'transaction'
-                  ? 'Save Changes to Reconciled Transaction'
-                  : 'Break this Transfer link?'}
+                  ? m.transactions_save_reconciled_transaction_title()
+                  : m.transactions_break_link_title()}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {warning === 'transfer' &&
-                `This transfer has already been reconciled in ${unlinkCounterpartAccount?.name}. Any changes to this transaction will automatically modify the matching, reconciled transaction in ${unlinkCounterpartAccount?.name} and may bring the reconciliation out of balance. `}
+                `${m.transactions_save_reconciled_transfer_description({
+                  account: unlinkCounterpartAccount?.name ?? '',
+                })} `}
               {warning === 'transaction' &&
-                'Saving your changes to this reconciled transaction may bring your reconciliation out of balance. '}
+                `${m.transactions_save_reconciled_transaction_description()} `}
               {unlinkOriginal?.transferId &&
                 draft?.payee.kind !== 'transfer' &&
-                `Saving this as an ordinary Transaction permanently removes the linked entry from ${unlinkCounterpartAccount?.name} and may change that Account’s balance.`}
+                m.transactions_break_link_description({
+                  account: unlinkCounterpartAccount?.name ?? '',
+                })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSaving}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isSaving}>
+              {m.common_cancel()}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={isSaving}
               onClick={() => {
@@ -1190,7 +1204,11 @@ export function TransactionRegister({
               variant="destructive"
             >
               {isSaving && <Spinner data-icon="inline-start" />}
-              {isSaving ? 'Saving…' : warning ? 'Save' : 'Break Link and Save'}
+              {isSaving
+                ? m.common_saving()
+                : warning
+                  ? m.common_save()
+                  : m.transactions_break_link_and_save()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1314,7 +1332,7 @@ function TransactionTable({
               <div className="flex items-center gap-3">
                 {selectable.length > 0 && (
                   <Checkbox
-                    aria-label="Select all loaded editable transactions"
+                    aria-label={m.transactions_select_all_loaded_editable()}
                     className="data-[state=indeterminate]:before:h-px data-[state=indeterminate]:before:w-2 data-[state=indeterminate]:before:bg-current data-[state=indeterminate]:[&_svg]:hidden"
                     checked={
                       allSelected || (selected.length > 0 && 'indeterminate')
@@ -1322,18 +1340,28 @@ function TransactionTable({
                     onCheckedChange={selectAll}
                   />
                 )}
-                Date
+                {m.transactions_date()}
               </div>
             </TableHead>
-            {showAccount && <TableHead className="w-40">Account</TableHead>}
-            <TableHead>Payee</TableHead>
-            <TableHead>Category</TableHead>
-            <TableHead>Memo</TableHead>
-            <TableHead className="w-28 text-right">Outflow</TableHead>
-            <TableHead className="w-28 text-right">Inflow</TableHead>
-            <TableHead className="w-20 text-center">Cleared</TableHead>
+            {showAccount && (
+              <TableHead className="w-40">{m.transactions_account()}</TableHead>
+            )}
+            <TableHead>{m.transactions_payee()}</TableHead>
+            <TableHead>{m.transactions_category()}</TableHead>
+            <TableHead>{m.transactions_memo()}</TableHead>
+            <TableHead className="w-28 text-right">
+              {m.transactions_outflow()}
+            </TableHead>
+            <TableHead className="w-28 text-right">
+              {m.transactions_inflow()}
+            </TableHead>
+            <TableHead className="w-20 text-center">
+              {m.transactions_cleared()}
+            </TableHead>
             {showActions && (
-              <TableHead className="w-24 text-right">Actions</TableHead>
+              <TableHead className="w-24 text-right">
+                {m.transactions_actions()}
+              </TableHead>
             )}
           </TableRow>
         </TableHeader>
@@ -1474,32 +1502,40 @@ const TransactionRow = memo(function TransactionRow({
         <div className="flex items-center gap-3">
           {onSelect && !isReadOnly && (
             <Checkbox
-              aria-label={`Select transaction ${transaction.date}, ${transaction.payeeName ?? account?.name ?? 'no payee'}`}
+              aria-label={m.transactions_select_row({
+                date: transaction.date,
+                name:
+                  transaction.payeeName ??
+                  account?.name ??
+                  m.transactions_no_payee_lower(),
+              })}
               checked={checked}
               onClick={(e) => onSelect(transaction.id, e.shiftKey)}
             />
           )}
-          {formatTransactionDate(transaction.date, countryCode)}
+          {formatTransactionDate(transaction.date)}
         </div>
       </TableCell>
       {showAccount && (
         <TableCell className="truncate max-md:col-start-1 max-md:row-start-4 max-md:text-xs max-md:text-muted-foreground">
           {account
-            ? `${account.name}${account.closed ? ' (Closed)' : ''}`
-            : 'Unknown Account'}
+            ? account.closed
+              ? m.transactions_account_closed_name({ name: account.name })
+              : account.name
+            : m.transactions_unknown_account()}
         </TableCell>
       )}
       <TableCell className="truncate max-md:col-start-1 max-md:row-start-1 max-md:font-semibold">
         {counterpartAccount
-          ? `To/From ${counterpartAccount.name}`
+          ? m.transactions_transfer_payee({ account: counterpartAccount.name })
           : transaction.payeeName || '—'}
       </TableCell>
       <TableCell className="truncate max-md:col-start-1 max-md:row-start-2 max-md:text-muted-foreground">
         {transaction.transferId
-          ? 'Category not needed'
+          ? m.transactions_category_not_needed()
           : transaction.categoryId
-            ? (categoryName ?? 'Unknown')
-            : 'Uncategorized'}
+            ? (categoryName ?? m.transactions_unknown_category())
+            : m.transactions_uncategorized()}
       </TableCell>
       <TableCell
         className={cn(
@@ -1532,16 +1568,24 @@ const TransactionRow = memo(function TransactionRow({
             'inline-flex justify-center text-foreground',
             transaction.cleared && 'text-primary',
           )}
-          title={transaction.cleared ? 'Cleared' : 'Uncleared'}
+          title={
+            transaction.cleared
+              ? m.transactions_cleared()
+              : m.transactions_uncleared()
+          }
         >
           {transaction.reconciled ? (
             <LockKeyhole
               role="img"
-              aria-label="This transaction is reconciled"
+              aria-label={m.transactions_reconciled_label()}
             />
           ) : (
             <Copyright
-              aria-label={transaction.cleared ? 'Cleared' : 'Uncleared'}
+              aria-label={
+                transaction.cleared
+                  ? m.transactions_cleared()
+                  : m.transactions_uncleared()
+              }
             />
           )}
         </span>
@@ -1551,7 +1595,8 @@ const TransactionRow = memo(function TransactionRow({
           {!isReadOnly && (
             <div className="flex justify-end gap-1">
               <Button
-                aria-label="Edit Transaction"
+                aria-label={m.transactions_edit_transaction()}
+                data-edit-transaction
                 disabled={amountsHidden}
                 onClick={() => onEdit(transaction)}
                 size="icon-sm"
@@ -1561,7 +1606,7 @@ const TransactionRow = memo(function TransactionRow({
                 <Pencil />
               </Button>
               <Button
-                aria-label="Delete Transaction"
+                aria-label={m.transactions_delete_transaction()}
                 onClick={() => onDelete(transaction)}
                 size="icon-sm"
                 type="button"
@@ -1598,14 +1643,17 @@ function DraftStatus({
       data-invalid={invalid}
     >
       <FieldLabel className="sr-only" htmlFor={`${inputId}-cleared`}>
-        Cleared
+        {m.transactions_cleared()}
       </FieldLabel>
       {draft.reconciled ? (
-        <LockKeyhole role="img" aria-label="This transaction is reconciled" />
+        <LockKeyhole
+          role="img"
+          aria-label={m.transactions_reconciled_label()}
+        />
       ) : (
         <Toggle
           aria-describedby={isFutureDated ? clearedDescriptionId : undefined}
-          aria-label="Cleared"
+          aria-label={m.transactions_cleared()}
           disabled={isFutureDated}
           id={`${inputId}-cleared`}
           onPressedChange={(pressed) =>
@@ -1615,10 +1663,10 @@ function DraftStatus({
           size="icon-sm"
           title={
             isFutureDated
-              ? 'Future Transactions cannot be Cleared.'
+              ? m.transactions_future_not_cleared()
               : draft.cleared
-                ? 'Cleared'
-                : 'Uncleared'
+                ? m.transactions_cleared()
+                : m.transactions_uncleared()
           }
           type="button"
           variant="cleared"
@@ -1627,11 +1675,11 @@ function DraftStatus({
         </Toggle>
       )}
       {draft.payee.kind === 'transfer' && isFutureDated && (
-        <span>Both sides are Uncleared.</span>
+        <span>{m.transactions_transfer_both_uncleared()}</span>
       )}
       {isFutureDated && (
         <span className="sr-only" id={clearedDescriptionId}>
-          Future Transactions cannot be Cleared.
+          {m.transactions_future_not_cleared()}
         </span>
       )}
     </Field>
@@ -1695,7 +1743,7 @@ function DraftRows({
     .sort((a, b) => Number(b.kind === 'inflow') - Number(a.kind === 'inflow'))
     .map((group) => ({
       id: group.id,
-      label: group.name,
+      label: builtInGroupName(group),
       items: group.categories
         .filter(
           (category) => !category.hidden || category.id === draft.categoryId,
@@ -1704,7 +1752,9 @@ function DraftRows({
           detail:
             category.kind === 'ready_to_assign' ? readyToAssignDetail : null,
           disabled: category.hidden,
-          label: category.hidden ? `${category.name} (hidden)` : category.name,
+          label: category.hidden
+            ? m.transactions_hidden_category({ name: category.name })
+            : builtInCategoryName(category),
           selectedLabel: categoryDisplayName(group, category),
           value: category.id,
         })),
@@ -1790,7 +1840,7 @@ function DraftRows({
         <TableCell>
           <Field data-invalid={invalidField === 'date'}>
             <FieldLabel className="sr-only" htmlFor={`${inputId}-date`}>
-              Date
+              {m.transactions_date()}
             </FieldLabel>
             <TransactionDatePicker
               autoFocus={
@@ -1823,15 +1873,15 @@ function DraftRows({
           <TableCell>
             <Field data-invalid={invalidField === 'account'}>
               <FieldLabel className="sr-only" htmlFor={`${inputId}-account`}>
-                Account
+                {m.transactions_account()}
               </FieldLabel>
               <SearchableSelect
                 {...draftComboboxOptions}
-                emptyMessage="No matching Accounts."
+                emptyMessage={m.transactions_no_matching_accounts()}
                 groups={[
                   {
                     id: 'open-accounts',
-                    label: 'Open Accounts',
+                    label: m.transactions_open_accounts(),
                     items: selectableAccounts.map((account) => ({
                       label: account.name,
                       value: account.id,
@@ -1854,7 +1904,7 @@ function DraftRows({
                       }),
                   })
                 }
-                placeholder="Select Account"
+                placeholder={m.transactions_select_account_placeholder()}
                 value={draft.accountId}
               />
             </Field>
@@ -1863,7 +1913,7 @@ function DraftRows({
         <TableCell>
           <Field data-invalid={invalidField === 'payee'}>
             <FieldLabel className="sr-only" htmlFor={`${inputId}-payee`}>
-              Payee
+              {m.transactions_payee()}
             </FieldLabel>
             <PayeeEditor
               accounts={accounts}
@@ -1888,22 +1938,27 @@ function DraftRows({
             data-invalid={invalidField === 'category'}
           >
             <FieldLabel className="sr-only" htmlFor={`${inputId}-category`}>
-              Category
+              {m.transactions_category()}
             </FieldLabel>
             {draft.payee.kind === 'transfer' ? (
               <Input
                 disabled
                 id={`${inputId}-category`}
-                value="Category not needed"
+                value={m.transactions_category_not_needed()}
               />
             ) : (
               <SearchableSelect
                 {...draftComboboxOptions}
-                emptyMessage="No matching Categories."
+                emptyMessage={m.transactions_no_matching_categories()}
                 groups={[
                   {
                     id: UNCATEGORIZED,
-                    items: [{ label: 'Uncategorized', value: UNCATEGORIZED }],
+                    items: [
+                      {
+                        label: m.transactions_uncategorized(),
+                        value: UNCATEGORIZED,
+                      },
+                    ],
                   },
                   ...categoryOptionGroups,
                 ]}
@@ -1915,7 +1970,7 @@ function DraftRows({
                     categoryId: value === UNCATEGORIZED ? null : value,
                   })
                 }
-                placeholder="Category"
+                placeholder={m.transactions_category()}
                 value={draft.categoryId ?? UNCATEGORIZED}
               />
             )}
@@ -1924,7 +1979,7 @@ function DraftRows({
         <TableCell>
           <Field data-invalid={invalidField === 'memo'}>
             <FieldLabel className="sr-only" htmlFor={`${inputId}-memo`}>
-              Memo
+              {m.transactions_memo()}
             </FieldLabel>
             <Input
               aria-invalid={invalidField === 'memo'}
@@ -1933,7 +1988,7 @@ function DraftRows({
               onChange={(event) =>
                 onChange({ ...draft, memo: event.target.value })
               }
-              placeholder="Memo"
+              placeholder={m.transactions_memo()}
               value={draft.memo}
             />
           </Field>
@@ -1941,7 +1996,7 @@ function DraftRows({
         <TableCell>
           <Field data-invalid={invalidField === 'amount'}>
             <FieldLabel className="sr-only" htmlFor={`${inputId}-outflow`}>
-              Outflow
+              {m.transactions_outflow()}
             </FieldLabel>
             <Input
               aria-invalid={invalidField === 'amount'}
@@ -1967,7 +2022,7 @@ function DraftRows({
         <TableCell>
           <Field data-invalid={invalidField === 'amount'}>
             <FieldLabel className="sr-only" htmlFor={`${inputId}-inflow`}>
-              Inflow
+              {m.transactions_inflow()}
             </FieldLabel>
             <Input
               aria-invalid={invalidField === 'amount'}
@@ -2002,7 +2057,7 @@ function DraftRows({
         <TableCell>
           <div className="flex justify-end gap-1">
             <Button
-              aria-label="Cancel editing"
+              aria-label={m.transactions_cancel_editing()}
               disabled={isSaving}
               onClick={onCancel}
               size="icon-sm"
@@ -2012,7 +2067,7 @@ function DraftRows({
               <X />
             </Button>
             <Button
-              aria-label="Save Transaction"
+              aria-label={m.transactions_save_transaction()}
               className="max-md:w-auto max-md:px-3"
               disabled={isSaving}
               onClick={() => onSave({ addAnother: false })}
@@ -2020,7 +2075,7 @@ function DraftRows({
               type="button"
             >
               {isSaving ? <Spinner /> : <Check />}
-              <span className="md:hidden">Save</span>
+              <span className="md:hidden">{m.common_save()}</span>
             </Button>
           </div>
         </TableCell>
@@ -2105,7 +2160,7 @@ function PayeeEditor({
       ? payees.find((payee) => payee.id === value.payeeId)
       : null
   const displayValue = selectedAccount
-    ? `To/From ${selectedAccount.name}`
+    ? m.transactions_transfer_payee({ account: selectedAccount.name })
     : value.kind === 'create'
       ? value.name
       : (selectedPayee?.name ?? '')
@@ -2125,8 +2180,7 @@ function PayeeEditor({
         if (account.closed || account.id === currentAccountId) return false
         if (!search) return true
 
-        const details = accountTypeDetails[account.type]
-        const haystack = `${account.name} ${details.label} ${accountGroupLabels[details.group]}`
+        const haystack = `${account.name} ${accountTypeLabel(account.type)} ${accountGroupLabel(accountTypeDetails[account.type].group)}`
         return haystack.toLowerCase().includes(search)
       })
     : []
@@ -2136,7 +2190,7 @@ function PayeeEditor({
       : [
           {
             key: 'none',
-            label: 'No Payee',
+            label: m.transactions_no_payee(),
             payee: { kind: 'ordinary', payeeId: null },
           } satisfies PayeeOption,
         ]),
@@ -2148,11 +2202,10 @@ function PayeeEditor({
   ]
   const transferItems: Array<PayeeOption> = currentAccountId
     ? eligibleAccounts.map((account) => {
-        const details = accountTypeDetails[account.type]
         return {
-          description: `${details.label} · ${accountGroupLabels[details.group]}`,
+          description: `${accountTypeLabel(account.type)} · ${accountGroupLabel(accountTypeDetails[account.type].group)}`,
           key: `transfer:${account.id}`,
-          label: `To/From ${account.name}`,
+          label: m.transactions_transfer_payee({ account: account.name }),
           payee: { kind: 'transfer', accountId: account.id },
         }
       })
@@ -2160,7 +2213,7 @@ function PayeeEditor({
         {
           disabled: true,
           key: 'transfer:none',
-          label: 'Select an Account first.',
+          label: m.transactions_select_account_first(),
           payee: { kind: 'ordinary', payeeId: null },
         },
       ]
@@ -2179,13 +2232,20 @@ function PayeeEditor({
   const hasWordStartMatch =
     filteredPayees.some((payee) => matchesWordStart(payee.name, search)) ||
     eligibleAccounts.some((account) =>
-      matchesWordStart(`To/From ${account.name}`, search),
+      matchesWordStart(
+        m.transactions_transfer_payee({ account: account.name }),
+        search,
+      ),
     )
   const createGroup = { id: 'create', items: createItems }
   const items = [
     ...(hasWordStartMatch ? [] : [createGroup]),
-    { id: 'payees', items: payeeItems, label: 'Payees' },
-    { id: 'transfers', items: transferItems, label: 'Payments and Transfers' },
+    { id: 'payees', items: payeeItems, label: m.transactions_payees() },
+    {
+      id: 'transfers',
+      items: transferItems,
+      label: m.transactions_payments_and_transfers(),
+    },
     ...(hasWordStartMatch ? [createGroup] : []),
   ].filter((group) => group.items.length > 0)
   const selectedKey = selectedAccount
@@ -2238,7 +2298,7 @@ function PayeeEditor({
         maxLength={100}
         onFocus={keyboard.onFocus}
         onKeyDown={keyboard.onKeyDown}
-        placeholder="Payee"
+        placeholder={m.transactions_payee()}
         showTrigger={false}
       />
       <ComboboxContent className="w-80">
@@ -2260,7 +2320,7 @@ function PayeeEditor({
                     {item.key === 'create' ? (
                       <>
                         <Plus />
-                        Create “{item.label}”
+                        {m.transactions_create_payee({ name: item.label })}
                       </>
                     ) : item.description ? (
                       <span className="flex min-w-0 flex-col">

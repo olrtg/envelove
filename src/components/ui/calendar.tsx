@@ -9,6 +9,12 @@ import {
   ChevronRightIcon,
   ChevronDownIcon,
 } from 'lucide-react'
+import { enUS, es } from 'react-day-picker/locale'
+import { getLocale } from '#/paraglide/runtime'
+import type { Locale as AppLocale } from '#/paraglide/runtime'
+
+// Month and weekday names follow the app language.
+const dayPickerLocales: Record<AppLocale, Locale> = { en: enUS, es }
 
 function Calendar({
   className: calendarClassName,
@@ -35,10 +41,10 @@ function Calendar({
         calendarClassName,
       )}
       captionLayout={captionLayout}
-      locale={locale}
+      locale={locale ?? dayPickerLocales[getLocale()]}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString(locale?.code, { month: 'short' }),
+          date.toLocaleString(locale?.code ?? getLocale(), { month: 'short' }),
         ...formatters,
       }}
       classNames={{

@@ -8,6 +8,8 @@ import type {
   DragStartEvent,
 } from '@dnd-kit/react'
 
+import { m } from '#/paraglide/messages'
+
 import { moveCategory, reorderCategoryGroups } from './categories.functions'
 import type { getCategoryHierarchy } from './categories.functions'
 
@@ -206,13 +208,15 @@ export function useCategoryOrdering({
           const movedGroup = groups.find(
             (group) => groupDragId(group.id) === source.id,
           )
-          setOrderAnnouncement(`Moved ${movedGroup?.name ?? 'Category Group'}.`)
+          setOrderAnnouncement(
+            m.categories_moved_group({
+              name: movedGroup?.name ?? m.categories_category_group(),
+            }),
+          )
         })
         .catch(() => {
           setGroups(groups)
-          setOrderError(
-            'Could not save the Category Group order. Reload and try again.',
-          )
+          setOrderError(m.categories_group_order_failed())
         })
         .finally(() => setOrderPending(false))
       return
@@ -265,14 +269,15 @@ export function useCategoryOrdering({
           (item) => item.id === categoryId,
         )
         setOrderAnnouncement(
-          `Moved ${category?.name ?? 'Category'} to ${targetGroup.name}.`,
+          m.categories_moved_category({
+            name: category?.name ?? m.categories_category(),
+            group: targetGroup.name,
+          }),
         )
       })
       .catch(() => {
         setGroups(startGroups)
-        setOrderError(
-          'Could not save the Category order. Reload and try again.',
-        )
+        setOrderError(m.categories_category_order_failed())
       })
       .finally(() => setOrderPending(false))
   }

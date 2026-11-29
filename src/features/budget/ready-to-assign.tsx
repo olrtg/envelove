@@ -14,6 +14,7 @@ import { addMonths, formatPlanMonth } from '#/features/plans/plan-month'
 import type { PlanMonth } from '#/features/plans/plan-month'
 import { useMoney, useAmountsHidden } from '#/hooks/use-amount-privacy'
 import { cn } from '#/lib/utils'
+import { m } from '#/paraglide/messages'
 
 import type { ReadyToAssign } from './budget-engine'
 import { MoneyMovePopover } from './money-move-popover'
@@ -21,19 +22,18 @@ import { MoneyMovePopover } from './money-move-popover'
 const states = {
   positive: {
     className: 'bg-lime-300 text-lime-950 dark:bg-lime-400/80',
-    label: 'Ready to Assign',
-    message:
-      'Give these dollars a job by assigning them to one or more categories!',
+    label: () => m.budget_ready_to_assign(),
+    message: () => m.budget_positive_message(),
   },
   zero: {
     className: 'bg-stone-200/70 text-muted-foreground dark:bg-muted',
-    label: 'All Money Assigned',
-    message: 'Nice work! Every dollar has a job.',
+    label: () => m.budget_all_money_assigned(),
+    message: () => m.budget_zero_message(),
   },
   negative: {
     className: 'bg-red-300 text-red-950 dark:bg-red-400/80',
-    label: 'You assigned more than you have',
-    message: 'You have assigned more than you have.',
+    label: () => m.budget_assigned_too_much(),
+    message: () => m.budget_negative_message(),
   },
 }
 
@@ -60,22 +60,22 @@ export function ReadyToAssignBox({
   })
   const additions = withoutZeros([
     [
-      `Ready to Assign left over from ${previousMonthName}`,
+      m.budget_left_over_from({ month: previousMonthName }),
       readyToAssign.leftOverFromPreviousMonth,
     ],
-    [
-      `Inflow: Ready to Assign transactions in ${monthName}`,
-      readyToAssign.inflow,
-    ],
-    ['Inflow from Debt Account', readyToAssign.debtAccountInflow],
+    [m.budget_inflow_in({ month: monthName }), readyToAssign.inflow],
+    [m.budget_debt_account_inflow(), readyToAssign.debtAccountInflow],
   ])
   const subtractions = withoutZeros([
     [
-      `Cash overspending in ${previousMonthName}`,
+      m.budget_cash_overspending_in({ month: previousMonthName }),
       -readyToAssign.cashOverspendingPreviousMonth,
     ],
-    [`Assigned in ${monthName}`, -readyToAssign.assignedThisMonth],
-    ['Assigned in Future', -readyToAssign.assignedInFuture],
+    [
+      m.budget_assigned_in({ month: monthName }),
+      -readyToAssign.assignedThisMonth,
+    ],
+    [m.budget_assigned_in_future(), -readyToAssign.assignedInFuture],
   ])
 
   return (
@@ -98,16 +98,16 @@ export function ReadyToAssignBox({
               <span className="font-heading text-2xl font-semibold leading-tight tabular-nums">
                 {format(total)}
               </span>
-              <span className="text-sm">{state.label}</span>
+              <span className="text-sm">{state.label()}</span>
             </span>
             <ChevronDown aria-hidden className="size-4 opacity-70" />
-            <span className="sr-only">View Ready to Assign Breakdown</span>
+            <span className="sr-only">{m.budget_view_breakdown()}</span>
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-[min(32rem,calc(100vw-2rem))] gap-3 p-4">
           <PopoverHeader>
             <PopoverTitle className="font-heading text-lg font-semibold">
-              Ready to Assign Breakdown
+              {m.budget_breakdown_title()}
             </PopoverTitle>
           </PopoverHeader>
           <div className="flex flex-col gap-3 rounded-lg bg-muted/50 p-4">
@@ -129,7 +129,7 @@ export function ReadyToAssignBox({
             <div className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-4">
                 <span className="font-heading text-base font-semibold">
-                  Total Ready to Assign
+                  {m.budget_total_ready_to_assign()}
                 </span>
                 <span className="tabular-nums">
                   ={' '}
@@ -143,7 +143,7 @@ export function ReadyToAssignBox({
                   </span>
                 </span>
               </div>
-              <p className="text-muted-foreground">{state.message}</p>
+              <p className="text-muted-foreground">{state.message()}</p>
             </div>
           </div>
         </PopoverContent>
@@ -154,12 +154,12 @@ export function ReadyToAssignBox({
           onMoved={onMoved}
           target={{
             categoryId: null,
-            name: 'Ready to Assign',
+            name: m.budget_ready_to_assign(),
             available: total,
           }}
         >
           <Button size="sm" type="button" variant="outline">
-            {total > 0 ? 'Assign' : 'Fix This'}
+            {total > 0 ? m.budget_assign() : m.budget_fix_this()}
           </Button>
         </MoneyMovePopover>
       )}

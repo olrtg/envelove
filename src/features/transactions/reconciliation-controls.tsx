@@ -18,6 +18,7 @@ import { formatCurrencyForCountry } from '#/lib/country-profiles'
 import type { CountryCode, CurrencyCode } from '#/lib/country-profiles'
 import { InterruptedSaveError } from '../history/history-state'
 import { Field, FieldError, FieldLabel } from '#/components/ui/field'
+import { m } from '#/paraglide/messages'
 import { parseBankBalance } from './transaction-money'
 
 type PlanCurrency = { countryCode: CountryCode; currencyCode: CurrencyCode }
@@ -50,7 +51,7 @@ function BankBalanceInput({
     <>
       <Field data-invalid={invalid}>
         <FieldLabel htmlFor="bank-balance">
-          Current balance at your bank
+          {m.transactions_bank_balance_label()}
         </FieldLabel>
         <Input
           id="bank-balance"
@@ -63,16 +64,12 @@ function BankBalanceInput({
           }}
         />
         {invalid && (
-          <FieldError>Enter a valid balance for the Plan currency.</FieldError>
+          <FieldError>{m.transactions_bank_balance_invalid()}</FieldError>
         )}
       </Field>
-      {credit && (
-        <p>
-          Enter debt with or without a minus sign. Use + for a positive balance.
-        </p>
-      )}
+      {credit && <p>{m.transactions_bank_balance_credit_hint()}</p>}
       <BalanceHelp />
-      <Button onClick={next}>Next</Button>
+      <Button onClick={next}>{m.transactions_next()}</Button>
     </>
   )
 }
@@ -81,10 +78,10 @@ function BalanceHelp() {
   return (
     <details className="text-center text-sm">
       <summary className="cursor-pointer font-medium text-primary">
-        How do I find my account balance?
+        {m.transactions_balance_help_title()}
       </summary>
       <p className="mt-2 text-muted-foreground">
-        Use your bank’s current posted balance, excluding pending transactions.
+        {m.transactions_balance_help_body()}
       </p>
     </details>
   )
@@ -92,15 +89,15 @@ function BalanceHelp() {
 
 async function completionError(cause: unknown, refresh: () => Promise<void>) {
   if (cause instanceof InterruptedSaveError)
-    return 'The result is unknown. Retry the same reconciliation to recover it.'
+    return m.transactions_reconcile_result_unknown()
   try {
     await refresh()
   } catch {
-    return 'Could not refresh the register. Please try again.'
+    return m.transactions_reconcile_refresh_failed()
   }
   return cause instanceof Error
     ? cause.message
-    : 'Could not finish reconciliation. Please try again.'
+    : m.transactions_reconcile_failed()
 }
 
 export function ReconciliationControls({
@@ -147,7 +144,10 @@ export function ReconciliationControls({
     setBusy(false)
   }
   return (
-    <section aria-label="Account reconciliation" className="contents">
+    <section
+      aria-label={m.transactions_reconciliation_label()}
+      className="contents"
+    >
       <div className="col-start-1 row-start-2 self-center justify-self-start sm:col-start-2 sm:row-start-1 sm:justify-self-end">
         <Popover
           open={popup}
@@ -159,11 +159,7 @@ export function ReconciliationControls({
               setBusy(true)
               void review()
                 .then(() => setStep('match'))
-                .catch(() =>
-                  setError(
-                    'Could not load the current balance. Close and try again.',
-                  ),
-                )
+                .catch(() => setError(m.transactions_reconcile_load_failed()))
                 .finally(() => setBusy(false))
             } else cancel()
           }}
@@ -173,11 +169,11 @@ export function ReconciliationControls({
               ref={trigger}
               disabled={step === 'investigate' || step === 'explain'}
             >
-              Reconcile
+              {m.transactions_reconcile()}
             </Button>
           </PopoverTrigger>
           <PopoverContent
-            aria-label="Reconcile account"
+            aria-label={m.transactions_reconcile_account()}
             align="end"
             sideOffset={8}
             collisionPadding={12}
@@ -187,27 +183,32 @@ export function ReconciliationControls({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Cancel"
+                aria-label={m.common_cancel()}
                 onClick={cancel}
                 className="absolute right-1 top-1"
               >
                 <X />
               </Button>
               {step === 'review' ? (
-                busy && <p role="status">Checking cleared transactions…</p>
+                busy && (
+                  <p role="status">{m.transactions_reconcile_checking()}</p>
+                )
               ) : step === 'match' ? (
                 <>
                   <p className="rounded-md bg-muted px-3 py-4 text-center text-sm">
-                    Is your current balance{' '}
+                    {m.transactions_reconcile_question_before()}{' '}
                     <strong className="block break-words font-heading text-2xl tabular-nums">
-                      {format(balance)}?
+                      {format(balance)}
+                      {m.transactions_reconcile_question_after()}
                     </strong>
                   </p>
                   <BalanceHelp />
                   <div className="grid grid-cols-2 gap-2">
-                    <Button onClick={() => setStep('input')}>No</Button>
+                    <Button onClick={() => setStep('input')}>
+                      {m.transactions_no()}
+                    </Button>
                     <Button onClick={() => void complete(balance, false)}>
-                      Yes
+                      {m.transactions_yes()}
                     </Button>
                   </div>
                 </>
@@ -243,21 +244,21 @@ export function ReconciliationControls({
           }}
         >
           <div className="rounded-lg bg-muted p-5 text-center">
-            <DialogTitle>Difference</DialogTitle>
+            <DialogTitle>{m.transactions_difference()}</DialogTitle>
             <div className="mt-2 font-heading text-3xl font-semibold tabular-nums">
               {signed(difference)}
             </div>
           </div>
           <DialogDescription>
-            Bank balance {signed(target)}. Compare each unlocked transaction
-            with your bank records. The register will show the remaining
-            difference as you make corrections.
+            {m.transactions_reconcile_explain({ amount: signed(target) })}
           </DialogDescription>
           <DialogFooter>
             <Button variant="outline" onClick={cancel}>
-              Cancel
+              {m.common_cancel()}
             </Button>
-            <Button onClick={() => setStep('investigate')}>Continue</Button>
+            <Button onClick={() => setStep('investigate')}>
+              {m.transactions_continue()}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -272,29 +273,34 @@ export function ReconciliationControls({
             <p className="font-medium">
               {difference ? (
                 <>
-                  This account's cleared balance in Envelove is{' '}
+                  {m.transactions_reconcile_mismatch_before()}{' '}
                   <strong>
-                    {format(Math.abs(difference))}{' '}
-                    {difference > 0 ? 'lower' : 'higher'}
+                    {difference > 0
+                      ? m.transactions_reconcile_mismatch_lower({
+                          amount: format(Math.abs(difference)),
+                        })
+                      : m.transactions_reconcile_mismatch_higher({
+                          amount: format(Math.abs(difference)),
+                        })}
                   </strong>{' '}
-                  than your actual account.
+                  {m.transactions_reconcile_mismatch_after()}
                 </>
               ) : (
-                'The balances match.'
+                m.transactions_balances_match()
               )}
             </p>
             <p className="text-muted-foreground">
-              Bank balance {signed(target)}.
+              {m.transactions_bank_balance({ amount: signed(target) })}
             </p>
           </div>
           <fieldset disabled={busy} className="flex flex-wrap gap-2">
             <Button ref={continueButton} variant="outline" onClick={cancel}>
-              Cancel
+              {m.common_cancel()}
             </Button>
             <Button onClick={() => void complete(target, difference !== 0)}>
               {difference
-                ? 'Create Adjustment & Finish'
-                : 'Finish Reconciliation'}
+                ? m.transactions_create_adjustment_and_finish()
+                : m.transactions_finish_reconciliation()}
             </Button>
           </fieldset>
           {error && (

@@ -72,6 +72,7 @@ import {
   deletePayee,
   renamePayee,
 } from './payees.functions'
+import { m } from '#/paraglide/messages'
 
 type Payee = {
   id: string
@@ -133,7 +134,7 @@ export function PayeeManager({
     try {
       await router.invalidate({ sync: true })
     } catch {
-      toast.error('The change was saved. Reload to refresh Payees.')
+      toast.error(m.payees_refresh_failed())
     }
   }
 
@@ -152,11 +153,11 @@ export function PayeeManager({
       await refreshPayees()
       clearSelection()
       setSearch('')
-      toast.success(`Combined ${selected.length} Payees into ${saved.name}.`)
-    } catch (error) {
-      setCombineError(
-        getMutationError(error, 'Could not combine these Payees.'),
+      toast.success(
+        m.payees_combined({ count: selected.length, name: saved.name }),
       )
+    } catch (error) {
+      setCombineError(getMutationError(error, m.payees_combine_failed()))
     }
     setIsCombining(false)
   }
@@ -182,7 +183,9 @@ export function PayeeManager({
   async function submitCreate() {
     const parsed = payeeNameSchema.safeParse(createName)
     if (!parsed.success) {
-      setCreateError(parsed.error.issues.at(0)?.message ?? 'Check the name.')
+      setCreateError(
+        parsed.error.issues.at(0)?.message ?? m.payees_check_name(),
+      )
       return
     }
 
@@ -195,7 +198,7 @@ export function PayeeManager({
       await refreshPayees()
       setIsCreateOpen(false)
     } catch (error) {
-      setCreateError(getMutationError(error, 'Could not create this Payee.'))
+      setCreateError(getMutationError(error, m.payees_create_failed()))
     } finally {
       setIsCreating(false)
     }
@@ -205,7 +208,9 @@ export function PayeeManager({
     if (!renameTarget) return
     const parsed = payeeNameSchema.safeParse(renameName)
     if (!parsed.success) {
-      setRenameError(parsed.error.issues.at(0)?.message ?? 'Check the name.')
+      setRenameError(
+        parsed.error.issues.at(0)?.message ?? m.payees_check_name(),
+      )
       return
     }
 
@@ -218,7 +223,7 @@ export function PayeeManager({
       await refreshPayees()
       setRenameTarget(null)
     } catch (error) {
-      setRenameError(getMutationError(error, 'Could not rename this Payee.'))
+      setRenameError(getMutationError(error, m.payees_rename_failed()))
     } finally {
       setIsRenaming(false)
     }
@@ -241,7 +246,7 @@ export function PayeeManager({
       await refreshPayees()
       setDeleteTarget(null)
     } catch (error) {
-      setDeleteError(getMutationError(error, 'Could not delete this Payee.'))
+      setDeleteError(getMutationError(error, m.payees_delete_failed()))
     } finally {
       setIsDeleting(false)
     }
@@ -249,29 +254,31 @@ export function PayeeManager({
 
   return (
     <main className="flex min-h-full flex-1 flex-col">
-      <header className="flex flex-col gap-4 border-b px-4 py-5 sm:flex-row sm:items-center sm:justify-between md:pl-14 md:pr-44">
+      <header className="flex flex-col gap-4 border-b px-4 py-5 sm:flex-row sm:items-center sm:justify-between md:pl-14 md:pr-64">
         <div>
-          <h1 className="font-heading text-xl font-semibold">Payees</h1>
+          <h1 className="font-heading text-xl font-semibold">
+            {m.payees_title()}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Reuse, rename, and consolidate counterparties across this Plan.
+            {m.payees_description()}
           </p>
         </div>
         <Button onClick={openCreate} type="button">
           <Plus data-icon="inline-start" />
-          Add Payee
+          {m.payees_add()}
         </Button>
       </header>
 
       <div className="flex flex-col gap-5 p-4 sm:p-6">
         <Field>
           <FieldLabel className="sr-only" htmlFor="payee-search">
-            Search Payees
+            {m.payees_search()}
           </FieldLabel>
           <Input
             className="max-w-md"
             id="payee-search"
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search Payees"
+            placeholder={m.payees_search()}
             type="search"
             value={search}
           />
@@ -280,10 +287,8 @@ export function PayeeManager({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <Card className="min-w-0 flex-1">
             <CardHeader>
-              <CardTitle>Ordinary Payees</CardTitle>
-              <CardDescription>
-                Transfer Payees are managed through their Accounts.
-              </CardDescription>
+              <CardTitle>{m.payees_ordinary_title()}</CardTitle>
+              <CardDescription>{m.payees_transfer_note()}</CardDescription>
             </CardHeader>
             <CardContent className="px-0">
               {payees.length === 0 ? (
@@ -292,25 +297,24 @@ export function PayeeManager({
                     <EmptyMedia variant="icon">
                       <ContactRound />
                     </EmptyMedia>
-                    <EmptyTitle>No Payees yet</EmptyTitle>
+                    <EmptyTitle>{m.payees_empty_title()}</EmptyTitle>
                     <EmptyDescription>
-                      Add a Payee here or create one while entering a
-                      Transaction.
+                      {m.payees_empty_description()}
                     </EmptyDescription>
                   </EmptyHeader>
                   <EmptyContent>
                     <Button onClick={openCreate} type="button">
                       <Plus data-icon="inline-start" />
-                      Add Payee
+                      {m.payees_add()}
                     </Button>
                   </EmptyContent>
                 </Empty>
               ) : filteredPayees.length === 0 ? (
                 <Empty className="min-h-56">
                   <EmptyHeader>
-                    <EmptyTitle>No matching Payees</EmptyTitle>
+                    <EmptyTitle>{m.payees_no_matches_title()}</EmptyTitle>
                     <EmptyDescription>
-                      Try another search or add a new Payee.
+                      {m.payees_no_matches_description()}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -321,7 +325,7 @@ export function PayeeManager({
                       <TableHead>
                         <div className="flex items-center gap-3 pl-1">
                           <Checkbox
-                            aria-label="Select all visible Payees"
+                            aria-label={m.payees_select_all_visible()}
                             checked={
                               selection.allSelected ||
                               (selection.selected.length > 0 && 'indeterminate')
@@ -330,11 +334,15 @@ export function PayeeManager({
                             onCheckedChange={selection.selectAll}
                             className="data-[state=indeterminate]:before:h-px data-[state=indeterminate]:before:w-2 data-[state=indeterminate]:before:bg-current data-[state=indeterminate]:[&_svg]:hidden"
                           />{' '}
-                          Name
+                          {m.payees_column_name()}
                         </div>
                       </TableHead>
-                      <TableHead className="text-right">Transactions</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead className="text-right">
+                        {m.payees_column_transactions()}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {m.payees_column_actions()}
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -348,7 +356,9 @@ export function PayeeManager({
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-3 pl-1">
                             <Checkbox
-                              aria-label={`Select ${payee.name}`}
+                              aria-label={m.payees_select_payee({
+                                name: payee.name,
+                              })}
                               checked={selection.ids.has(payee.id)}
                               disabled={isCombining}
                               onClick={(e) =>
@@ -366,7 +376,9 @@ export function PayeeManager({
                         <TableCell>
                           <div className="flex justify-end gap-1">
                             <Button
-                              aria-label={`Rename ${payee.name}`}
+                              aria-label={m.payees_rename_payee({
+                                name: payee.name,
+                              })}
                               onClick={() => openRename(payee)}
                               size="icon-sm"
                               type="button"
@@ -375,7 +387,9 @@ export function PayeeManager({
                               <Pencil />
                             </Button>
                             <Button
-                              aria-label={`Delete ${payee.name}`}
+                              aria-label={m.payees_delete_payee({
+                                name: payee.name,
+                              })}
                               onClick={() => openDelete(payee)}
                               size="icon-sm"
                               type="button"
@@ -396,8 +410,7 @@ export function PayeeManager({
             <Card className="sticky bottom-2 shadow-md lg:top-4 lg:w-72 lg:shrink-0">
               <CardHeader>
                 <CardTitle>
-                  {selected.length} {selected.length === 1 ? 'Payee' : 'Payees'}{' '}
-                  selected
+                  {m.payees_selected({ count: selected.length })}
                 </CardTitle>
                 <CardDescription className="line-clamp-2 break-words">
                   {selected.map((p) => p.name).join(', ')}
@@ -414,12 +427,12 @@ export function PayeeManager({
                   {selected.length > 1 ? (
                     <Field data-invalid={!!combineError}>
                       <FieldLabel htmlFor="combine-name">
-                        Combine and Rename
+                        {m.payees_combine_label()}
                       </FieldLabel>
                       <Input
                         id="combine-name"
                         list="combine-payees"
-                        placeholder="Choose or type a Payee name"
+                        placeholder={m.payees_combine_placeholder()}
                         maxLength={100}
                         value={combineName}
                         onChange={(e) => setCombineName(e.target.value)}
@@ -432,17 +445,13 @@ export function PayeeManager({
                         ))}
                       </datalist>
                       <p className="text-sm text-muted-foreground">
-                        Keep one Payee for {transactionCount}{' '}
-                        {transactionCount === 1
-                          ? 'transaction'
-                          : 'transactions'}
-                        .
+                        {m.payees_combine_keep({ count: transactionCount })}
                       </p>
                       {combineError && <FieldError>{combineError}</FieldError>}
                     </Field>
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      Select another Payee to combine.
+                      {m.payees_select_another()}
                     </p>
                   )}
                   <div className="flex justify-end gap-2 max-sm:*:flex-1">
@@ -452,7 +461,7 @@ export function PayeeManager({
                       onClick={clearSelection}
                       disabled={isCombining}
                     >
-                      Clear selection
+                      {m.payees_clear_selection()}
                     </Button>
                     {selected.length > 1 && (
                       <Button
@@ -460,7 +469,7 @@ export function PayeeManager({
                         disabled={isCombining || !combineName.trim()}
                       >
                         {isCombining && <Spinner data-icon="inline-start" />}
-                        Combine
+                        {m.payees_combine()}
                       </Button>
                     )}
                   </div>
@@ -486,14 +495,16 @@ export function PayeeManager({
             }}
           >
             <DialogHeader>
-              <DialogTitle>Add Payee</DialogTitle>
+              <DialogTitle>{m.payees_add()}</DialogTitle>
               <DialogDescription>
-                Create a reusable counterparty for this Plan.
+                {m.payees_add_description()}
               </DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field data-invalid={Boolean(createError)}>
-                <FieldLabel htmlFor="new-payee-name">Name</FieldLabel>
+                <FieldLabel htmlFor="new-payee-name">
+                  {m.payees_name_label()}
+                </FieldLabel>
                 <Input
                   aria-invalid={Boolean(createError)}
                   autoFocus
@@ -512,11 +523,11 @@ export function PayeeManager({
                 type="button"
                 variant="outline"
               >
-                Cancel
+                {m.common_cancel()}
               </Button>
               <Button disabled={isCreating || !createName.trim()} type="submit">
                 {isCreating && <Spinner data-icon="inline-start" />}
-                {isCreating ? 'Creating…' : 'Create Payee'}
+                {isCreating ? m.payees_creating() : m.payees_create()}
               </Button>
             </DialogFooter>
           </form>
@@ -538,14 +549,16 @@ export function PayeeManager({
             }}
           >
             <DialogHeader>
-              <DialogTitle>Rename Payee</DialogTitle>
+              <DialogTitle>{m.payees_rename_title()}</DialogTitle>
               <DialogDescription>
-                The new name appears on every historical Transaction.
+                {m.payees_rename_description()}
               </DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field data-invalid={Boolean(renameError)}>
-                <FieldLabel htmlFor="rename-payee-name">Name</FieldLabel>
+                <FieldLabel htmlFor="rename-payee-name">
+                  {m.payees_name_label()}
+                </FieldLabel>
                 <Input
                   aria-invalid={Boolean(renameError)}
                   autoFocus
@@ -564,11 +577,11 @@ export function PayeeManager({
                 type="button"
                 variant="outline"
               >
-                Cancel
+                {m.common_cancel()}
               </Button>
               <Button disabled={isRenaming || !renameName.trim()} type="submit">
                 {isRenaming && <Spinner data-icon="inline-start" />}
-                {isRenaming ? 'Saving…' : 'Save changes'}
+                {isRenaming ? m.common_saving() : m.payees_save_changes()}
               </Button>
             </DialogFooter>
           </form>
@@ -583,11 +596,15 @@ export function PayeeManager({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {deleteTarget?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {m.payees_delete_title({ name: deleteTarget?.name ?? '' })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget?.transactionCount === 0
-                ? 'This Payee is not used by any Transactions. This action cannot be undone.'
-                : `${deleteTarget?.transactionCount ?? 0} Transactions use this Payee. Choose where those Transactions should move before deleting it.`}
+                ? m.payees_delete_unused()
+                : m.payees_delete_used({
+                    count: deleteTarget?.transactionCount ?? 0,
+                  })}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -595,7 +612,7 @@ export function PayeeManager({
             <FieldGroup>
               <Field data-invalid={Boolean(deleteError)}>
                 <FieldLabel htmlFor="delete-payee-destination">
-                  Reassign Transactions to
+                  {m.payees_reassign_to()}
                 </FieldLabel>
                 <Select
                   onValueChange={setDestinationPayeeId}
@@ -606,11 +623,13 @@ export function PayeeManager({
                     className="w-full"
                     id="delete-payee-destination"
                   >
-                    <SelectValue placeholder="Choose a destination" />
+                    <SelectValue placeholder={m.payees_choose_destination()} />
                   </SelectTrigger>
                   <SelectContent position="popper">
                     <SelectGroup>
-                      <SelectItem value={NO_PAYEE}>No Payee</SelectItem>
+                      <SelectItem value={NO_PAYEE}>
+                        {m.payees_no_payee()}
+                      </SelectItem>
                       {payees
                         .filter((payee) => payee.id !== deleteTarget.id)
                         .map((payee) => (
@@ -633,14 +652,16 @@ export function PayeeManager({
           )}
 
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>
+              {m.common_cancel()}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={isDeleting || destinationPayeeId === undefined}
               onClick={() => void confirmDelete()}
               variant="destructive"
             >
               {isDeleting && <Spinner data-icon="inline-start" />}
-              {isDeleting ? 'Deleting…' : 'Delete Payee'}
+              {isDeleting ? m.payees_deleting() : m.payees_delete()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

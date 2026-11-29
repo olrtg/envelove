@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto'
 import { serialize, deserialize } from 'node:v8'
 import { db } from '#/db'
 import { createId } from '#/lib/id'
-import { getNumberFormat } from '#/lib/intl-formats'
 import { amountMatchesCurrency } from '#/features/transactions/transaction-money'
-import type { CurrencyCode } from '#/lib/country-profiles'
-import type { HistoryReceipt } from './history.schemas'
+import type { CountryCode, CurrencyCode } from '#/lib/country-profiles'
+import { m } from '#/paraglide/messages'
+import type { HistoryReceipt, HistorySummary } from './history.schemas'
 
 const sqlite = db.$client
 const tables = [
@@ -114,7 +114,7 @@ function owned(planId: string, owner: string) {
       .prepare('SELECT id FROM plans WHERE id = ? AND owner_id = ?')
       .get(planId, owner)
   )
-    throw new Error('Plan not found')
+    throw new Error(m.history_plan_not_found())
 }
 function planFor(action: string, data: Record<string, unknown>): string {
   if (typeof data.planId === 'string') return data.planId
@@ -143,7 +143,7 @@ function planFor(action: string, data: Record<string, unknown>): string {
     query =
       'SELECT a.plan_id FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE t.id = ?'
   const row = sqlite.prepare(query).get(id) as { plan_id: string } | undefined
-  if (!row) throw new Error('Record not found')
+  if (!row) throw new Error(m.history_record_not_found())
   return row.plan_id
 }
 function read(table: Table, row: Row) {
@@ -339,7 +339,7 @@ export function captureAction<T>(
           prior.tab !== request.tabId ||
           prior.fingerprint !== fingerprint
         )
-          throw new Error('Invalid retry')
+          throw new Error(m.history_invalid_retry())
         owned(prior.planId, owner)
         return decode<{ value: T; receipt: HistoryReceipt | null }>(
           prior.result,
@@ -377,32 +377,6 @@ export function captureAction<T>(
         'after',
         planId,
       )
-      const labels: Record<string, string> = {
-        setCategoryAssigned: 'changed assignment',
-        changeTarget: 'changed Category target',
-        fundTarget: 'assigned to target',
-        moveMoney: 'moved money',
-        createAccount: 'created Account',
-        updateAccount: 'updated Account',
-        createCategoryGroup: 'created Category Group',
-        updateCategoryGroupName: 'renamed Category Group',
-        createCategory: 'created Category',
-        updateCategoryName: 'renamed Category',
-        updateCategoryHidden: 'changed Category visibility',
-        reorderCategoryGroups: 'reordered Category Groups',
-        moveCategory: 'moved Category',
-        deleteCategory: 'deleted Category',
-        deleteCategoryGroup: 'deleted Category Group',
-        createPayee: 'created Payee',
-        renamePayee: 'renamed Payee',
-        deletePayee: 'deleted Payee',
-        updatePlanSettings: 'updated Plan settings',
-        reconcileAccount: 'reconciled Account',
-        createTransaction: 'created Transaction',
-        updateTransaction: 'updated Transaction',
-        deleteTransaction: 'deleted Transaction',
-      }
-      const label = labels[action] ?? action
       const names = changes
         .map((c) => c.after?.name ?? c.before?.name)
         .filter(Boolean)
@@ -418,35 +392,46 @@ export function captureAction<T>(
         }
         if (change.table === 'transactions') names.push(String(row.date))
       }
-      let description = `${label}${names.length ? ': ' + [...new Set(names)].join(', ') : ''}`
-      if (action === 'combinePayees')
-        description = `combined ${(data.ids as string[]).length} Payees into ${data.name}`
-      if (action === 'bulkTransactions') {
-        const count = Number(result)
-        description = `${(data.action as { kind: string }).kind === 'delete' ? 'deleted' : 'updated'} ${count} Transaction${count === 1 ? '' : 's'}`
+      let summary: HistorySummary = {
+        kind: 'action',
+        action,
+        names: [...new Set(names.map(String))],
       }
+      if (action === 'combinePayees')
+        summary = {
+          kind: 'combinePayees',
+          count: (data.ids as string[]).length,
+          name: String(data.name),
+        }
+      if (action === 'bulkTransactions')
+        summary = {
+          kind: 'bulkTransactions',
+          count: Number(result),
+          deleted: (data.action as { kind: string }).kind === 'delete',
+        }
       if (
-        action === 'setCategoryAssigned' ||
-        action === 'moveMoney' ||
-        action === 'fundTarget'
+        summary.kind === 'action' &&
+        (action === 'setCategoryAssigned' ||
+          action === 'moveMoney' ||
+          action === 'fundTarget')
       ) {
         const plan = sqlite
-          .prepare('SELECT currency_code FROM plans WHERE id=?')
-          .get(planId) as { currency_code: string }
-        const money = (amount: unknown) =>
-          getNumberFormat('en', {
-            style: 'currency',
-            currency: plan.currency_code,
-          }).format(Number(amount ?? 0) / 1000)
-        const assignments = changes.filter(
-          (c) => c.table === 'category_assignments',
-        )
-        description += assignments
-          .map(
-            (c) =>
-              ` (${money(c.before?.amount)} → ${money(c.after?.amount)} in ${(c.after ?? c.before)!.month})`,
-          )
-          .join('')
+          .prepare('SELECT country_code, currency_code FROM plans WHERE id=?')
+          .get(planId) as {
+          country_code: CountryCode
+          currency_code: CurrencyCode
+        }
+        summary.money = {
+          countryCode: plan.country_code,
+          currencyCode: plan.currency_code,
+        }
+        summary.assignments = changes
+          .filter((c) => c.table === 'category_assignments')
+          .map((c) => ({
+            before: Number(c.before?.amount ?? 0),
+            after: Number(c.after?.amount ?? 0),
+            month: String((c.after ?? c.before)!.month),
+          }))
       }
       const accountId =
         typeof data.accountId === 'string'
@@ -458,7 +443,7 @@ export function captureAction<T>(
         ? {
             id: createId(),
             planId,
-            description,
+            summary,
             ...(action === 'combinePayees' && { payees: true }),
             generation: 0,
             accountId:
@@ -500,9 +485,7 @@ export function captureAction<T>(
     .immediate()
 }
 function conflict(): never {
-  throw new Error(
-    'The affected data or its relationships changed in another session. Nothing was reversed.',
-  )
+  throw new Error(m.history_conflict())
 }
 // Check all incoming references before removing a record. Even an unchanged child
 // would otherwise be lost through ON DELETE CASCADE.
@@ -578,7 +561,7 @@ export function reverseAction(
           previous.tab !== input.tabId ||
           previous.fingerprint !== fingerprint
         )
-          throw new Error('Invalid retry')
+          throw new Error(m.history_invalid_retry())
         owned(previous.receipt!.planId, owner)
         return decode<HistoryReceipt>(previous.result)
       }
@@ -590,7 +573,7 @@ export function reverseAction(
         !journal.receipt ||
         journal.receipt.id !== input.receiptId
       )
-        throw new Error('History entry is unavailable')
+        throw new Error(m.history_entry_unavailable())
       owned(journal.receipt.planId, owner)
       const undo = input.direction === 'undo'
       if (journal.generation !== input.generation || journal.undone === undo)

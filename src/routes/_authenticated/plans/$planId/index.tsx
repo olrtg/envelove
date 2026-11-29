@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { Button } from '#/components/ui/button'
 import { Skeleton } from '#/components/ui/skeleton'
+import { m } from '#/paraglide/messages'
 import { CategoryWorkspace } from '#/features/categories/category-workspace'
 import { getCategoryHierarchy } from '#/features/categories/categories.functions'
 import {
@@ -112,10 +113,10 @@ function CategoryRouteError() {
     <main className="flex min-h-full flex-1 items-center justify-center p-6">
       <div className="flex max-w-md flex-col items-center gap-3 text-center">
         <h1 className="font-heading text-xl font-semibold">
-          Categories could not be loaded
+          {m.shell_categories_load_failed()}
         </h1>
         <p className="text-sm text-muted-foreground">
-          The Plan may not exist, or the request may have failed.
+          {m.shell_plan_load_failed_reason()}
         </p>
         <Button
           onClick={() => {
@@ -124,7 +125,7 @@ function CategoryRouteError() {
           type="button"
           variant="outline"
         >
-          Try again
+          {m.shell_try_again()}
         </Button>
       </div>
     </main>

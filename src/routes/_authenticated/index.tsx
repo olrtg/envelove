@@ -11,6 +11,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#/components/ui/empty'
+import { m } from '#/paraglide/messages'
 
 export const Route = createFileRoute('/_authenticated/')({
   component: Home,
@@ -25,15 +26,15 @@ function Home() {
           <EmptyMedia variant="icon">
             <FolderOpen />
           </EmptyMedia>
-          <EmptyTitle>Create your first Plan</EmptyTitle>
-          <EmptyDescription>
-            Start with a blank plan or import one from YNAB.
-          </EmptyDescription>
+          <EmptyTitle>{m.shell_home_title()}</EmptyTitle>
+          <EmptyDescription>{m.shell_home_description()}</EmptyDescription>
         </EmptyHeader>
         <div className="flex flex-wrap justify-center gap-2">
-          <Button onClick={() => openDialog('new')}>New plan</Button>
+          <Button onClick={() => openDialog('new')}>
+            {m.shell_new_plan()}
+          </Button>
           <Button variant="outline" onClick={() => openDialog('import')}>
-            Import from YNAB
+            {m.shell_import_from_ynab()}
           </Button>
         </div>
       </Empty>

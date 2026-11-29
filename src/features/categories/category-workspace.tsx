@@ -68,6 +68,7 @@ import { planMonthBounds } from '#/features/plans/plan-month'
 import type { PlanMonth, PlanMonthBounds } from '#/features/plans/plan-month'
 import { getPlan } from '#/features/plans/plans.functions'
 import { cn } from '#/lib/utils'
+import { m } from '#/paraglide/messages'
 
 import { ActivityCell } from './activity-cell'
 import { CategoryFunding } from './category-funding'
@@ -98,6 +99,7 @@ import {
 } from './category-ordering'
 import type { Category, CategoryGroup } from './category-ordering'
 import { TargetPanel } from './target-panel'
+import { builtInGroupName } from './category-names'
 
 export function CategoryWorkspace({
   initialBounds,
@@ -132,6 +134,11 @@ export function CategoryWorkspace({
   const [selectedId, selectCategory] = useState<string | null>(null)
   const [underfundedOnly, setUnderfundedOnly] = useState(false)
   const [phoneColumn, setPhoneColumn] = useState('Available')
+  const columnLabels: Record<string, string> = {
+    Available: m.categories_available(),
+    Assigned: m.categories_assigned(),
+    Activity: m.categories_activity(),
+  }
   const selected = groups
     .flatMap((g) => g.categories)
     .find((c) => c.id === selectedId && !c.hidden)
@@ -275,9 +282,7 @@ export function CategoryWorkspace({
     setAssignedError(null)
     onBudgetChange()
     void refreshAmounts().catch(() => {
-      setAssignedError(
-        'Money moved, but amounts could not refresh. Reload to see them.',
-      )
+      setAssignedError(m.categories_money_moved_refresh_failed())
     })
   }
 
@@ -312,12 +317,12 @@ export function CategoryWorkspace({
       })
       onBudgetChange()
     } catch {
-      setAssignedError('Could not save Assigned. Try again.')
+      setAssignedError(m.categories_assigned_save_failed())
     }
     try {
       await refreshAmounts()
     } catch {
-      setAssignedError('Could not refresh amounts. Reload to see them.')
+      setAssignedError(m.categories_refresh_failed())
     }
   }
 
@@ -343,7 +348,7 @@ export function CategoryWorkspace({
         onBudgetChange()
       })
       .catch(() => {
-        setVisibilityError('Could not update Category visibility. Try again.')
+        setVisibilityError(m.categories_visibility_failed())
       })
       .finally(() => {
         setVisibilityPendingId(null)
@@ -391,7 +396,7 @@ export function CategoryWorkspace({
       setDeleteError(
         error instanceof Error && error.message
           ? error.message
-          : 'Could not delete. Please try again.',
+          : m.categories_delete_failed(),
       )
       // Refresh counts and targets; a target that no longer exists closes the
       // dialog.
@@ -441,7 +446,7 @@ export function CategoryWorkspace({
               variant="ghost"
             >
               <CirclePlus data-icon="inline-start" />
-              Category Group
+              {m.categories_category_group()}
             </Button>
             <Button
               size="sm"
@@ -452,16 +457,16 @@ export function CategoryWorkspace({
               }
               onClick={() => setUnderfundedOnly(!underfundedOnly)}
             >
-              Underfunded
+              {m.categories_underfunded()}
             </Button>
           </div>
           <div className="overflow-x-auto rounded-xl border bg-background">
             <div className="md:min-w-[39rem]">
               <div className="flex items-center border-b bg-muted/30 py-2 pl-4 pr-3 text-xs font-medium uppercase tracking-wide text-muted-foreground md:pl-12">
-                <span className="flex-1">Category</span>
+                <span className="flex-1">{m.categories_category()}</span>
                 <Select value={phoneColumn} onValueChange={setPhoneColumn}>
                   <SelectTrigger
-                    aria-label="Plan amount column"
+                    aria-label={m.categories_amount_column()}
                     size="sm"
                     className="text-foreground md:hidden"
                   >
@@ -471,7 +476,7 @@ export function CategoryWorkspace({
                     <SelectGroup>
                       {['Available', 'Assigned', 'Activity'].map((column) => (
                         <SelectItem key={column} value={column}>
-                          {column}
+                          {columnLabels[column]}
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -482,24 +487,24 @@ export function CategoryWorkspace({
                     key={column}
                     className={cn(amountColumnClassName, 'max-md:hidden')}
                   >
-                    {column}
+                    {columnLabels[column]}
                   </span>
                 ))}
               </div>
 
               {visibleGroups.length > 0 && (
                 <p className="sr-only" id="category-drag-instructions">
-                  Drag a handle to reorder. Categories can move between groups.
-                  Keyboard: Space to pick up, arrows to move, Space to drop,
-                  Escape to cancel.
+                  {m.categories_drag_instructions()}
                 </p>
               )}
 
               {underfundedOnly && !visibleGroups.length ? (
                 <Empty>
-                  <EmptyTitle>No underfunded targets</EmptyTitle>
+                  <EmptyTitle>
+                    {m.categories_target_none_underfunded()}
+                  </EmptyTitle>
                   <EmptyDescription>
-                    There’s nothing left to assign to targets this month.
+                    {m.categories_target_nothing_left()}
                   </EmptyDescription>
                 </Empty>
               ) : visibleGroups.length === 0 &&
@@ -510,10 +515,9 @@ export function CategoryWorkspace({
                     <EmptyMedia variant="icon">
                       <FolderTree />
                     </EmptyMedia>
-                    <EmptyTitle>No Category Groups yet</EmptyTitle>
+                    <EmptyTitle>{m.categories_no_groups_title()}</EmptyTitle>
                     <EmptyDescription>
-                      Create a group, then add the Categories that belong inside
-                      it.
+                      {m.categories_no_groups_description()}
                     </EmptyDescription>
                   </EmptyHeader>
                   <EmptyContent>
@@ -523,7 +527,7 @@ export function CategoryWorkspace({
                       type="button"
                     >
                       <Plus data-icon="inline-start" />
-                      Add Category Group
+                      {m.categories_add_group()}
                     </Button>
                   </EmptyContent>
                 </Empty>
@@ -616,7 +620,7 @@ export function CategoryWorkspace({
                         <span aria-hidden className="size-7 shrink-0" />
                         <InlineNameCell
                           editingInitially
-                          label="New Category Group name"
+                          label={m.categories_new_group_name()}
                           onCancel={() => setHasGroupDraft(false)}
                           onSave={addCategoryGroup}
                           value=""
@@ -784,12 +788,12 @@ function SortableCategoryGroup({
       >
         <Button
           aria-describedby="category-drag-instructions"
-          aria-label={`Move Category Group ${group.name}`}
+          aria-label={m.categories_move_group({ name: group.name })}
           className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
           disabled={orderPending}
           ref={groupHandleRef}
           size="icon-sm"
-          title={`Move Category Group ${group.name}`}
+          title={m.categories_move_group({ name: group.name })}
           type="button"
           variant="ghost"
         >
@@ -797,7 +801,7 @@ function SortableCategoryGroup({
         </Button>
         <CollapsibleTrigger asChild>
           <Button
-            aria-label={`Toggle Categories in ${group.name}`}
+            aria-label={m.categories_toggle_group({ name: group.name })}
             className="shrink-0"
             size="icon-sm"
             type="button"
@@ -808,12 +812,12 @@ function SortableCategoryGroup({
         </CollapsibleTrigger>
         {group.internal ? (
           <span className="min-w-0 flex-1 truncate px-2 py-1.5 text-sm font-medium">
-            {group.name}
+            {builtInGroupName(group)}
           </span>
         ) : (
           <>
             <InlineNameCell
-              label="Category Group name"
+              label={m.categories_group_name()}
               onSave={(name) => onRenameGroup(group.id, name)}
               value={group.name}
             />
@@ -825,16 +829,20 @@ function SortableCategoryGroup({
               variant="ghost"
             >
               <Plus data-icon="inline-start" />
-              <span className="max-md:sr-only">Add Category</span>
+              <span className="max-md:sr-only">
+                {m.categories_add_category()}
+              </span>
             </Button>
-            <RowActionsMenu label={`Actions for ${group.name}`}>
+            <RowActionsMenu
+              label={m.categories_actions_for({ name: group.name })}
+            >
               <DropdownMenuItem
                 disabled={isUpdating}
                 onSelect={() => onDelete({ kind: 'group', id: group.id })}
                 variant="destructive"
               >
                 <Trash2 />
-                Delete…
+                {m.categories_delete_menu()}
               </DropdownMenuItem>
             </RowActionsMenu>
           </>
@@ -893,7 +901,7 @@ function SortableCategoryGroup({
           <div className="flex min-h-11 items-center border-b py-1 pl-12 pr-3">
             <InlineNameCell
               editingInitially
-              label="New Category name"
+              label={m.categories_new_category_name()}
               onCancel={onCancelCategoryDraft}
               onSave={onCreateCategory}
               value=""
@@ -1025,12 +1033,12 @@ function CategoryRow({
     >
       <Button
         aria-describedby="category-drag-instructions"
-        aria-label={`Move Category ${category.name}`}
+        aria-label={m.categories_move_category({ name: category.name })}
         className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
         disabled={orderPending}
         ref={categoryHandleRef}
         size="icon-sm"
-        title={`Move Category ${category.name}`}
+        title={m.categories_move_category({ name: category.name })}
         type="button"
         variant="ghost"
       >
@@ -1043,7 +1051,7 @@ function CategoryRow({
       ) : renaming ? (
         <InlineNameCell
           editingInitially
-          label="Category name"
+          label={m.categories_category_name()}
           onCancel={() => setRenaming(false)}
           onSave={async (name) => {
             await onRename(groupId, category.id, name)
@@ -1061,10 +1069,10 @@ function CategoryRow({
           <CategoryFunding category={category} currency={currency} />
         </Button>
       )}
-      <RowActionsMenu label={`Actions for ${category.name}`}>
+      <RowActionsMenu label={m.categories_actions_for({ name: category.name })}>
         {!category.internal && (
           <DropdownMenuItem onSelect={() => setRenaming(true)}>
-            Rename
+            {m.common_rename()}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
@@ -1072,7 +1080,7 @@ function CategoryRow({
           onSelect={() => onHide(category)}
         >
           <EyeOff />
-          Hide
+          {m.categories_hide()}
         </DropdownMenuItem>
         {!category.internal && (
           <>
@@ -1083,7 +1091,7 @@ function CategoryRow({
               variant="destructive"
             >
               <Trash2 />
-              Delete…
+              {m.categories_delete_menu()}
             </DropdownMenuItem>
           </>
         )}
@@ -1120,7 +1128,7 @@ function HiddenCategoriesSection({
       <div className="flex min-h-11 items-center gap-1 border-b bg-muted/50 px-3">
         <CollapsibleTrigger asChild>
           <Button
-            aria-label="Toggle Hidden Categories"
+            aria-label={m.categories_toggle_hidden()}
             className="shrink-0"
             size="icon-sm"
             type="button"
@@ -1130,7 +1138,7 @@ function HiddenCategoriesSection({
           </Button>
         </CollapsibleTrigger>
         <span className="px-2 py-1.5 text-sm font-medium">
-          Hidden Categories
+          {m.categories_hidden_categories()}
         </span>
       </div>
       <CollapsibleContent data-assigned-scope>
@@ -1145,7 +1153,7 @@ function HiddenCategoriesSection({
               </span>
             ) : (
               <InlineNameCell
-                label="Category name"
+                label={m.categories_category_name()}
                 onSave={(name) => onRename(group.id, category.id, name)}
                 value={category.name}
               />
@@ -1161,10 +1169,12 @@ function HiddenCategoriesSection({
               variant="ghost"
             >
               <Eye data-icon="inline-start" />
-              Show
+              {m.categories_show()}
             </Button>
             {!category.internal && (
-              <RowActionsMenu label={`Actions for ${category.name}`}>
+              <RowActionsMenu
+                label={m.categories_actions_for({ name: category.name })}
+              >
                 <DropdownMenuItem
                   disabled={isUpdating}
                   onSelect={() =>
@@ -1173,7 +1183,7 @@ function HiddenCategoriesSection({
                   variant="destructive"
                 >
                   <Trash2 />
-                  Delete…
+                  {m.categories_delete_menu()}
                 </DropdownMenuItem>
               </RowActionsMenu>
             )}
@@ -1399,7 +1409,32 @@ function DeleteDialog({
     targetCategoryId && targetIds.includes(targetCategoryId)
       ? targetCategoryId
       : null
-  const noun = group ? 'Category Group' : 'Category'
+  const description = [
+    group &&
+      (group.categories.length === 0
+        ? m.categories_delete_empty_group()
+        : hiddenCount > 0
+          ? m.categories_delete_group_categories_hidden({
+              count: group.categories.length,
+              hidden: hiddenCount,
+            })
+          : m.categories_delete_group_categories({
+              count: group.categories.length,
+            })),
+    needsTarget
+      ? group
+        ? m.categories_delete_transactions_use_them({ count: transactionCount })
+        : m.categories_delete_transactions_use_category({
+            count: transactionCount,
+          })
+      : m.categories_delete_cannot_undo(),
+    needsTarget &&
+      (targetIds.length > 0
+        ? m.categories_delete_choose_target()
+        : m.categories_delete_create_target()),
+  ]
+    .filter(Boolean)
+    .join(' ')
   const contentRef = useRef<HTMLDivElement>(null)
 
   return (
@@ -1411,41 +1446,27 @@ function DeleteDialog({
     >
       <AlertDialogContent ref={contentRef}>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {deleted?.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {group &&
-              (group.categories.length === 0
-                ? 'This Category Group has no Categories. '
-                : `${pluralize(group.categories.length, 'Category', 'Categories')}${
-                    hiddenCount > 0 ? `, including ${hiddenCount} hidden,` : ''
-                  } will also be deleted. `)}
-            {needsTarget
-              ? `${pluralize(transactionCount, 'Transaction', 'Transactions')} ${
-                  transactionCount === 1 ? 'uses' : 'use'
-                } ${group ? 'them' : 'this Category'}. ${
-                  targetIds.length > 0
-                    ? 'Choose where to move them before deleting.'
-                    : 'Create or show another Category to move them to before deleting.'
-                }`
-              : 'This action cannot be undone.'}
-          </AlertDialogDescription>
+          <AlertDialogTitle>
+            {m.categories_delete_title({ name: deleted?.name ?? '' })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
 
         {needsTarget && targetIds.length > 0 && (
           <Field data-invalid={Boolean(error)}>
             <FieldLabel htmlFor="delete-category-target">
-              Move Transactions to
+              {m.categories_move_transactions_to()}
             </FieldLabel>
             <SearchableSelect
               // Render the list inside the modal so its scroll lock and
               // pointer blocking don't apply to it.
               container={contentRef}
-              emptyMessage="No matching Categories."
+              emptyMessage={m.categories_no_matching()}
               groups={targetGroups}
               id="delete-category-target"
               invalid={Boolean(error)}
               onChange={onTargetCategoryChange}
-              placeholder="Choose a Category"
+              placeholder={m.categories_choose_category()}
               value={selectedTarget ?? ''}
             />
             {error && <FieldError>{error}</FieldError>}
@@ -1459,7 +1480,9 @@ function DeleteDialog({
         )}
 
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>
+            {m.common_cancel()}
+          </AlertDialogCancel>
           <AlertDialogAction
             disabled={isDeleting || (needsTarget && !selectedTarget)}
             onClick={(event) => {
@@ -1470,16 +1493,16 @@ function DeleteDialog({
             variant="destructive"
           >
             {isDeleting && <Spinner data-icon="inline-start" />}
-            {isDeleting ? 'Deleting…' : `Delete ${noun}`}
+            {isDeleting
+              ? m.categories_deleting()
+              : group
+                ? m.categories_delete_group()
+                : m.categories_delete_category()}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   )
-}
-
-function pluralize(count: number, singular: string, plural: string) {
-  return `${count} ${count === 1 ? singular : plural}`
 }
 
 function HidePaymentCategoryDialog({
@@ -1502,21 +1525,26 @@ function HidePaymentCategoryDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Hide this payment category?</AlertDialogTitle>
+          <AlertDialogTitle>
+            {m.categories_hide_payment_title()}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {category?.name} will keep receiving payment activity while its
-            Account is open. You can show it again from Hidden Categories.
+            {m.categories_hide_payment_description({
+              name: category?.name ?? '',
+            })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isUpdating}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isUpdating}>
+            {m.common_cancel()}
+          </AlertDialogCancel>
           <AlertDialogAction
             disabled={isUpdating}
             onClick={() => {
               if (category) onConfirm(category)
             }}
           >
-            Hide Category
+            {m.categories_hide_category()}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1549,7 +1577,9 @@ function InlineNameCell({
 
     const result = categoryNameSchema.safeParse(draft)
     if (!result.success) {
-      setError(result.error.issues.at(0)?.message ?? 'Enter a valid name.')
+      setError(
+        result.error.issues.at(0)?.message ?? m.categories_name_invalid(),
+      )
       inputRef.current?.focus()
       return
     }
@@ -1568,7 +1598,7 @@ function InlineNameCell({
       setDraft(result.data)
       setIsEditing(false)
     } catch {
-      setError('Could not save this name. Please try again.')
+      setError(m.categories_name_save_failed())
       requestAnimationFrame(() => inputRef.current?.focus())
     } finally {
       setIsSaving(false)

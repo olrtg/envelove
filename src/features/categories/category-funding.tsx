@@ -1,5 +1,8 @@
-import { format, parseISO } from 'date-fns'
+import { parseISO } from 'date-fns'
 import { useMoney } from '#/hooks/use-amount-privacy'
+import { getDateTimeFormat } from '#/lib/intl-formats'
+import { m } from '#/paraglide/messages'
+import { getLocale } from '#/paraglide/runtime'
 import type { Category } from './category-ordering'
 import type { PlanCurrency } from './activity-cell'
 
@@ -16,23 +19,52 @@ function rowLabel(
   money: (value: number) => string,
 ) {
   if (category.available < 0)
-    return `Overspent. ${money(spent)} of ${money(funded)}`
+    return m.categories_target_overspent({
+      spent: money(spent),
+      funded: money(funded),
+    })
   const balance = p && category.target?.behavior === 'Have a balance of'
   if (p?.remaining) {
     const more =
       (balance ? category.available : funded) > 0 ||
       category.target?.behavior === 'Set aside'
-    const when = p.optional
-      ? 'eventually'
-      : p.deadline
-        ? `by ${p.due ? '' : 'the '}${format(parseISO(p.deadline), p.due ? 'MMMM do' : 'do')}`
-        : 'this month'
-    return `${money(p.remaining)}${more ? ' more' : ''} needed ${when}`
+    const amount = money(p.remaining)
+    if (p.optional)
+      return more
+        ? m.categories_target_more_needed_eventually({ amount })
+        : m.categories_target_needed_eventually({ amount })
+    if (p.deadline) {
+      const deadline = parseISO(p.deadline)
+      const day = m.categories_target_day({ day: deadline.getDate() })
+      if (!p.due)
+        return more
+          ? m.categories_target_more_needed_by_day({ amount, day })
+          : m.categories_target_needed_by_day({ amount, day })
+      const date = m.categories_target_date({
+        month: getDateTimeFormat(getLocale(), { month: 'long' }).format(
+          deadline,
+        ),
+        day,
+      })
+      return more
+        ? m.categories_target_more_needed_by_date({ amount, date })
+        : m.categories_target_needed_by_date({ amount, date })
+    }
+    return more
+      ? m.categories_target_more_needed_this_month({ amount })
+      : m.categories_target_needed_this_month({ amount })
   }
-  const status = p ? (p.periodRemaining ? 'On Track' : 'Funded') : ''
+  const status = p
+    ? p.periodRemaining
+      ? m.categories_target_on_track()
+      : m.categories_target_funded()
+    : ''
   if (balance || !spent) return status
-  if (!category.available) return 'Fully Spent'
-  return `${status ? `${status}. ` : ''}Spent ${money(spent)} of ${money(funded)}`
+  if (!category.available) return m.categories_target_fully_spent()
+  const amounts = { spent: money(spent), funded: money(funded) }
+  return status
+    ? m.categories_target_status_spent({ status, ...amounts })
+    : m.categories_target_spent(amounts)
 }
 
 function installmentBoundaries(p: Category['progress'], total: number) {

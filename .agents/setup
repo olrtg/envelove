@@ -8,6 +8,9 @@ echo "Using Node $(node --version) and pnpm $(pnpm --version) from the orb toolc
 echo "Installing locked dependencies"
 time pnpm install --frozen-lockfile
 
+echo "Compiling translations"
+time pnpm i18n
+
 echo "Preparing local development configuration"
 if [[ ! -f .env.local ]]; then
   node --input-type=module <<'NODE'

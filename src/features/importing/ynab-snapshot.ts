@@ -8,6 +8,7 @@ import { transactionDateSchema } from '#/features/transactions/transaction.schem
 import { currencyCodes } from '#/lib/country-profiles'
 import { createId } from '#/lib/id'
 import type * as tables from '#/db/schema'
+import { m } from '#/paraglide/messages'
 import { maxImportRows } from './ynab-limits'
 
 // Full GET /plans/{id} response, never a delta. Keep YNAB's integer milliunits.
@@ -87,8 +88,8 @@ const snapshot = z.object({
 function readTarget(c: z.infer<typeof category>) {
   const type = c.goal_type
   if (!type) return null
-  if (!c.goal_target || c.goal_target < 0) return 'No positive target amount.'
-  if (!c.goal_creation_month) return 'No target creation month.'
+  if (!c.goal_target || c.goal_target < 0) return m.importing_target_no_amount()
+  if (!c.goal_creation_month) return m.importing_target_no_start()
   const due = c.goal_target_date ?? c.goal_target_month ?? null
   const cadence = c.goal_cadence ?? 0,
     frequency = c.goal_cadence_frequency ?? 1
@@ -97,11 +98,11 @@ function readTarget(c: z.infer<typeof category>) {
   const balance = type === 'TB' || type === 'TBD'
   const fixedPayment = type === 'MF' || (type === 'DEBT' && monthly)
   if (!balance && !fixedPayment && type !== 'NEED')
-    return `Unsupported target type or schedule (${type}).`
+    return m.importing_target_unsupported_type({ type })
   if (type === 'NEED' && c.goal_needs_whole_amount == null)
-    return 'Missing target rollover behavior.'
+    return m.importing_target_no_rollover()
   if ((cadence === 2 && !weekly) || cadence < 0 || cadence > 14)
-    return 'Unsupported repeat interval.'
+    return m.importing_target_bad_repeat()
   const repeat =
     cadence === 13
       ? 12 * frequency
@@ -113,7 +114,7 @@ function readTarget(c: z.infer<typeof category>) {
             ? frequency
             : 0
   const simple = !balance && (monthly || weekly)
-  if (!simple && !due && type !== 'TB') return 'Missing target due date.'
+  if (!simple && !due && type !== 'TB') return m.importing_target_no_due()
   const result = targetSchema.safeParse({
     amount: c.goal_target,
     start: c.goal_creation_month,
@@ -135,7 +136,7 @@ function readTarget(c: z.infer<typeof category>) {
     due: simple ? null : due,
     repeatMonths: balance || simple ? 0 : repeat,
   })
-  return result.success ? result.data : 'Invalid target date or schedule.'
+  return result.success ? result.data : m.importing_target_invalid()
 }
 
 // Full snapshots can mark even user-created groups as internal.
@@ -154,16 +155,12 @@ function active<T extends { deleted: boolean }>(rows: T[]) {
   return rows.filter((row) => !row.deleted)
 }
 function lookup<T>(map: Map<string, T>, key: string) {
-  if (!map.has(key))
-    throw new Error(
-      'A linked record is missing. Download the full plan without last_knowledge_of_server.',
-    )
+  if (!map.has(key)) throw new Error(m.importing_missing_link())
   return map.get(key) as T
 }
 function remap<T extends { id: string }>(rows: T[]) {
   const ids = new Map(rows.map((row) => [row.id, createId()]))
-  if (ids.size !== rows.length)
-    throw new Error('The snapshot contains duplicate record IDs.')
+  if (ids.size !== rows.length) throw new Error(m.importing_duplicate_ids())
   return ids
 }
 
@@ -172,9 +169,7 @@ export function prepareYnabSnapshot(content: string) {
   try {
     envelope = JSON.parse(content.replace(/^\uFEFF/, ''))
   } catch {
-    throw new Error(
-      'Choose the JSON response from Get a Plan or the original Export Plan ZIP.',
-    )
+    throw new Error(m.importing_not_json())
   }
   const data = envelope?.data ?? envelope
   const plan = data?.plan ?? data?.budget
@@ -183,17 +178,21 @@ export function prepareYnabSnapshot(content: string) {
   let rows = 0
   function count(value: unknown) {
     if (Array.isArray(value)) rows += value.length
-    if (rows > maxImportRows)
-      throw new Error('This plan exceeds the 150,000-row import limit.')
+    if (rows > maxImportRows) throw new Error(m.importing_plan_row_limit())
   }
   for (const key of Object.keys(snapshot.shape)) count(plan?.[key])
   if (Array.isArray(plan?.months))
     for (const month of plan.months) count(month?.categories)
   const parsed = snapshot.safeParse(plan)
-  if (!parsed.success)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0],
+      path = issue.path.join('.')
     throw new Error(
-      `Not a supported full plan snapshot. Check ${parsed.error.issues[0].path.join('.') || 'the file format'}: ${parsed.error.issues[0].message}`,
+      path
+        ? m.importing_unsupported_snapshot_at({ path, detail: issue.message })
+        : m.importing_unsupported_snapshot({ detail: issue.message }),
     )
+  }
   const p = parsed.data,
     planId = createId(),
     warnings: string[] = []
@@ -207,7 +206,8 @@ export function prepareYnabSnapshot(content: string) {
         .replace(/^otherLiability$/, 'liability')
         .replace(/[A-Z]/g, (ch) => `_${ch.toLowerCase()}`),
     )
-    if (!type.success) throw new Error(`Unsupported account type: ${a.type}.`)
+    if (!type.success)
+      throw new Error(m.importing_unsupported_account_type({ type: a.type }))
     return {
       id: lookup(accountIds, a.id),
       planId,
@@ -241,7 +241,7 @@ export function prepareYnabSnapshot(content: string) {
       })
   }
   if (payees.size < payeeRows.length)
-    warnings.push('Payees with equivalent names were combined.')
+    warnings.push(m.importing_payees_combined())
   const groups: (typeof tables.categoryGroups.$inferInsert)[] = [],
     categories: (typeof tables.categories.$inferInsert)[] = []
   const inflowGroup = createId(),
@@ -296,9 +296,7 @@ export function prepareYnabSnapshot(content: string) {
     if (kind === 'hidden' && owningGroups.has(g.id)) {
       // Native exports can name the hidden bucket without identifying a real group.
       groupName = 'Imported categories'
-      warnings.push(
-        `Hidden categories without an original group were kept under “${groupName}”.`,
-      )
+      warnings.push(m.importing_hidden_kept({ group: groupName }))
     } else if (kind !== 'ordinary') continue
     groups.push({
       id: lookup(groupIds, g.id),
@@ -314,39 +312,49 @@ export function prepareYnabSnapshot(content: string) {
     if (kind === 'payments') {
       const matches = cards.filter((a) => a.name === c.name)
       if (matches.length !== 1)
-        throw new Error(
-          `Cannot identify the account for credit payment category “${c.name}”.`,
-        )
+        throw new Error(m.importing_card_category_unknown({ name: c.name }))
       catIds.set(c.id, lookup(paymentIds, matches[0].id))
       paymentFor.set(c.id, matches[0].id)
       if (c.goal_type)
         warnings.push(
-          `Target skipped — ${group.name}: ${c.name}. Credit card payment targets are not supported.`,
+          m.importing_target_skipped({
+            group: group.name,
+            category: c.name,
+            reason: m.importing_target_card_unsupported(),
+          }),
         )
     } else if (kind === 'internal') {
       if (c.goal_type)
         warnings.push(
-          `Target skipped — ${group.name}: ${c.name}. Internal categories cannot have targets.`,
+          m.importing_target_skipped({
+            group: group.name,
+            category: c.name,
+            reason: m.importing_target_internal(),
+          }),
         )
       if (/^(?:Inflow: )?(?:Ready to Assign|To Be Budgeted)$/i.test(c.name))
         catIds.set(c.id, inflow)
       else {
         ignored.add(c.id)
         if (c.name !== 'Uncategorized' && !c.name.startsWith('Split'))
-          warnings.push(
-            `Internal category skipped: ${c.name}. Its register lines remain uncategorized.`,
-          )
+          warnings.push(m.importing_internal_skipped({ name: c.name }))
       }
     } else {
       const result = readTarget(c)
       const target = typeof result === 'string' ? null : result
       if (typeof result === 'string')
-        warnings.push(`Target skipped — ${group.name}: ${c.name}. ${result}`)
+        warnings.push(
+          m.importing_target_skipped({
+            group: group.name,
+            category: c.name,
+            reason: result,
+          }),
+        )
       if (target) {
         targets++
         if (c.goal_type === 'DEBT')
           warnings.push(
-            `${group.name}: ${c.name} imports as a monthly Set aside target. Loan pairing and payoff calculations are not imported.`,
+            m.importing_debt_target({ group: group.name, category: c.name }),
           )
       }
       categories.push({
@@ -365,11 +373,11 @@ export function prepareYnabSnapshot(content: string) {
   }
   const assignments: (typeof tables.categoryAssignments.$inferInsert)[] = []
   const categoryById = new Map(categories.map((c) => [c.id, c]))
-  for (const m of active(p.months))
-    for (const c of active(m.categories)) {
+  for (const planMonth of active(p.months))
+    for (const c of active(planMonth.categories)) {
       if ((!c.budgeted && !c.goal_snoozed_at) || ignored.has(c.id)) continue
       const categoryId = lookup(catIds, c.id),
-        month = m.month.slice(0, 7)
+        month = planMonth.month.slice(0, 7)
       if (categoryId === inflow) continue
       if (c.budgeted)
         assignments.push({ categoryId, month, amount: c.budgeted })
@@ -389,9 +397,7 @@ export function prepareYnabSnapshot(content: string) {
     const parts = children.get(t.id)
     if (!parts) return [t]
     if (parts.reduce((sum, s) => sum + s.amount, 0) !== t.amount)
-      throw new Error(
-        'Split amounts do not equal their parent. Import stopped.',
-      )
+      throw new Error(m.importing_split_mismatch())
     children.delete(t.id)
     return parts.map((s) => ({
       ...t,
@@ -400,12 +406,8 @@ export function prepareYnabSnapshot(content: string) {
       payee_id: s.payee_id || t.payee_id,
     }))
   })
-  if (children.size)
-    throw new Error('A split is missing its parent. Download a full plan.')
-  if (splitLines.length)
-    warnings.push(
-      'Split transactions become separate register entries, one per line. The parent amount is not counted again.',
-    )
+  if (children.size) throw new Error(m.importing_split_orphan())
+  if (splitLines.length) warnings.push(m.importing_split_note())
   const lineIds = remap(lines),
     lineById = new Map(lines.map((l) => [l.id, l]))
   const transferIds = new Map<string, string>(),
@@ -490,17 +492,14 @@ export function prepareYnabSnapshot(content: string) {
       (total?.all ?? 0) !== a.balance ||
       (total?.cleared ?? 0) !== a.cleared_balance
     )
-      throw new Error(
-        `The register does not match the exported balance for “${a.name}”. Download a full, current snapshot. Nothing was imported.`,
-      )
+      throw new Error(m.importing_balance_mismatch({ name: a.name }))
   }
   if (unlinked)
-    warnings.push(
-      `${unlinked} transfer lines kept as separate entries to preserve categories or because no exact reciprocal link was available.`,
-    )
-  if (zero) warnings.push(`${zero} zero-amount register entries skipped.`)
+    warnings.push(m.importing_unlinked_transfers({ count: unlinked }))
+  if (zero) warnings.push(m.importing_zero_skipped({ count: zero }))
   const scheduled = active(p.scheduled_transactions).length
-  if (scheduled) warnings.push(`Scheduled transactions skipped: ${scheduled}.`)
+  if (scheduled)
+    warnings.push(m.importing_scheduled_skipped({ count: scheduled }))
   const transfers = [...new Set(transferIds.values())].map((transferId) => ({
     id: transferId,
     planId,
@@ -513,9 +512,7 @@ export function prepareYnabSnapshot(content: string) {
       (c) => c.target && !amountMatchesCurrency(c.target.amount, currency),
     )
   )
-    throw new Error(
-      `This plan contains amounts more precise than Envelove supports for ${currency}. Nothing was rounded or imported.`,
-    )
+    throw new Error(m.importing_too_precise({ currency }))
   const summary = {
     name: p.name,
     currency,

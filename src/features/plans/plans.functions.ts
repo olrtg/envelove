@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-start/server'
 
 import { requireUser } from '#/lib/auth-session.server'
+import { m } from '#/paraglide/messages'
 
 import {
   createPlanSchema,
@@ -37,7 +38,7 @@ export const getPlan = createServerFn({ method: 'GET' })
 
     if (!plan) {
       setResponseStatus(404)
-      throw new Error('Plan not found')
+      throw new Error(m.plans_not_found())
     }
 
     return plan
@@ -60,7 +61,7 @@ const updatePlanSettingsRequest = createServerFn({ method: 'POST' })
 
       if (!plan) {
         setResponseStatus(404)
-        throw new Error('Plan not found')
+        throw new Error(m.plans_not_found())
       }
 
       return plan
@@ -75,7 +76,7 @@ export const deletePlan = createServerFn({ method: 'POST' })
     const user = await requireUser()
     if (!deleteOwnedPlan(data.id, user.id)) {
       setResponseStatus(404)
-      throw new Error('Plan not found')
+      throw new Error(m.plans_not_found())
     }
     return findPlansByOwner(user.id)
   })

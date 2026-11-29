@@ -30,9 +30,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
+import { m } from '#/paraglide/messages'
 import { bulkTransactions } from './transactions.functions'
 import { confirmationKey } from './reconciliation'
 import type { BulkTransactionInput } from './transaction.schemas'
+import { builtInGroupName } from '#/features/categories/category-names'
 
 type Action = BulkTransactionInput['action']
 export function BulkTransactionBar({
@@ -69,7 +71,7 @@ export function BulkTransactionBar({
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const count = `${rows.length} ${rows.length === 1 ? 'transaction' : 'transactions'}`
+  const count = rows.length
   const transfer = rows.some((r) => r.transferId)
   const locked = rows.some((r) => r.reconciled)
   const future = rows.some((r) => r.date > today)
@@ -98,7 +100,7 @@ export function BulkTransactionBar({
       onClose()
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : 'Could not update the selection.',
+        e instanceof Error ? e.message : m.transactions_bulk_update_failed(),
       )
     } finally {
       setBusy(false)
@@ -108,26 +110,30 @@ export function BulkTransactionBar({
     ...(!allSelected
       ? [
           {
-            label: 'Select all loaded',
+            label: m.transactions_bulk_select_all_loaded(),
             run: onSelectAll,
             variant: 'ghost' as const,
           },
         ]
       : []),
-    { label: 'Categorize', disabled: transfer, run: () => open('category') },
     {
-      label: 'Mark cleared',
+      label: m.transactions_bulk_categorize(),
+      disabled: transfer,
+      run: () => open('category'),
+    },
+    {
+      label: m.transactions_bulk_mark_cleared(),
       disabled: locked || future || rows.every((r) => r.cleared),
       run: () => void apply({ kind: 'cleared', cleared: true }),
     },
     {
-      label: 'Mark uncleared',
+      label: m.transactions_bulk_mark_uncleared(),
       disabled: locked || rows.every((r) => !r.cleared),
       run: () => void apply({ kind: 'cleared', cleared: false }),
     },
-    { label: 'Edit memo', run: () => open('memo') },
+    { label: m.transactions_bulk_edit_memo(), run: () => open('memo') },
     {
-      label: 'Delete',
+      label: m.common_delete(),
       run: () => open('delete'),
       variant: 'destructive' as const,
     },
@@ -136,18 +142,18 @@ export function BulkTransactionBar({
     <>
       <div aria-hidden="true" className="h-16" />
       <section
-        aria-label="Selected transaction actions"
+        aria-label={m.transactions_bulk_actions_label()}
         aria-busy={busy}
         className="fixed inset-x-2 bottom-3 z-20 mx-auto flex w-fit max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-1 rounded-xl border bg-background p-2 shadow-lg md:left-(--sidebar-width)"
       >
         <span role="status" className="px-2 text-sm font-medium">
-          {rows.length} selected
+          {m.transactions_bulk_selected({ count })}
         </span>
         {mobile ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="outline" disabled={busy}>
-                Actions
+                {m.transactions_actions()}
                 <ChevronDown data-icon="inline-end" />
               </Button>
             </DropdownMenuTrigger>
@@ -184,7 +190,7 @@ export function BulkTransactionBar({
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="Clear selection"
+          aria-label={m.transactions_bulk_clear_selection()}
           disabled={busy}
           onClick={onClose}
         >
@@ -206,22 +212,24 @@ export function BulkTransactionBar({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {dialog === 'delete'
-                ? `Delete ${count}?`
+                ? m.transactions_bulk_delete_title({ count })
                 : dialog === 'memo'
-                  ? `Edit memo for ${count}`
-                  : `Categorize ${count}`}
+                  ? m.transactions_bulk_memo_title({ count })
+                  : m.transactions_bulk_category_title({ count })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {dialog === 'delete'
-                ? `This removes the selected transactions.${transfer ? ' Both sides of each selected transfer will be deleted.' : ''}${rows.some((r) => r.reconciled || r.counterpartReconciled) ? ' Deleting reconciled transactions can bring an account out of balance.' : ''}`
+                ? `${m.transactions_bulk_delete_description()}${transfer ? ` ${m.transactions_bulk_delete_transfer_note()}` : ''}${rows.some((r) => r.reconciled || r.counterpartReconciled) ? ` ${m.transactions_bulk_delete_reconciled_note()}` : ''}`
                 : dialog === 'memo'
-                  ? `Replace the memo on every selected transaction. Leave it blank to remove the memo.${transfer ? ' Both sides of each transfer will share the memo.' : ''}`
-                  : 'Choose a category for every selected transaction.'}
+                  ? `${m.transactions_bulk_memo_description()}${transfer ? ` ${m.transactions_bulk_memo_transfer_note()}` : ''}`
+                  : m.transactions_bulk_category_description()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {dialog === 'memo' && (
             <Field>
-              <FieldLabel htmlFor="bulk-memo">Memo</FieldLabel>
+              <FieldLabel htmlFor="bulk-memo">
+                {m.transactions_memo()}
+              </FieldLabel>
               <Input
                 id="bulk-memo"
                 maxLength={200}
@@ -233,27 +241,33 @@ export function BulkTransactionBar({
           )}
           {dialog === 'category' && (
             <Field>
-              <FieldLabel htmlFor="bulk-category">Category</FieldLabel>
+              <FieldLabel htmlFor="bulk-category">
+                {m.transactions_category()}
+              </FieldLabel>
               <Select value={value} onValueChange={setValue} disabled={busy}>
                 <SelectTrigger id="bulk-category" className="w-full">
-                  <SelectValue placeholder="Choose a category" />
+                  <SelectValue
+                    placeholder={m.transactions_bulk_choose_category()}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
                     <SelectItem value="__uncategorized__">
-                      Uncategorized
+                      {m.transactions_uncategorized()}
                     </SelectItem>
                   </SelectGroup>
                   {groups
                     .filter((g) => g.kind !== 'credit_card_payments')
                     .map((g) => (
                       <SelectGroup key={g.id}>
-                        <SelectLabel>{g.name}</SelectLabel>
+                        <SelectLabel>{builtInGroupName(g)}</SelectLabel>
                         {g.categories
                           .filter((c) => !c.hidden)
                           .map((c) => (
                             <SelectItem key={c.id} value={c.id}>
-                              {c.name}
+                              {g.kind === 'inflow'
+                                ? m.categories_ready_to_assign()
+                                : c.name}
                             </SelectItem>
                           ))}
                       </SelectGroup>
@@ -268,7 +282,9 @@ export function BulkTransactionBar({
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>
+              {m.common_cancel()}
+            </AlertDialogCancel>
             <Button
               disabled={busy || (dialog === 'category' && !value)}
               variant={dialog === 'delete' ? 'destructive' : 'default'}
@@ -287,7 +303,9 @@ export function BulkTransactionBar({
                   )
               }}
             >
-              {dialog === 'delete' ? 'Delete' : 'Update'} {count}
+              {dialog === 'delete'
+                ? m.transactions_bulk_delete_confirm({ count })
+                : m.transactions_bulk_update_confirm({ count })}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

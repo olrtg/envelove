@@ -9,6 +9,10 @@
 !src/**
 !public/
 !public/**
+!project.inlang/
+!project.inlang/settings.json
+!messages/
+!messages/**
 !drizzle/
 !drizzle/**
 !scripts/

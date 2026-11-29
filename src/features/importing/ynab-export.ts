@@ -3,6 +3,7 @@ import { unzipSync } from 'fflate'
 import { transactionDateSchema } from '#/features/transactions/transaction.schemas'
 import type { CurrencyCode } from '#/lib/country-profiles'
 import type { AccountType } from '#/features/accounts/account.schemas'
+import { m } from '#/paraglide/messages'
 import { maxImportRows, maxSnapshotBytes } from './ynab-limits'
 
 const monthNames = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
@@ -14,7 +15,7 @@ function readTable(bytes: Uint8Array, delimiter: string, required: string[]) {
     max_record_size: 32 * 1024,
     on_record(row, { records }) {
       if (records > maxImportRows + 1)
-        throw new Error('This table exceeds the 150,000-row import limit.')
+        throw new Error(m.importing_table_row_limit())
       return row
     },
   })
@@ -24,9 +25,7 @@ function readTable(bytes: Uint8Array, delimiter: string, required: string[]) {
     required.some((h) => !headers.includes(h)) ||
     new Set(headers).size !== headers.length
   )
-    throw new Error(
-      'Expected the English Plan and Register column headers from YNAB’s Export Plan.',
-    )
+    throw new Error(m.importing_headers_expected())
   return rows.map((row) =>
     Object.fromEntries(headers.map((h, i) => [h, row[i]])),
   )
@@ -34,7 +33,7 @@ function readTable(bytes: Uint8Array, delimiter: string, required: string[]) {
 
 export function readYnabExport(bytes: Uint8Array) {
   if (bytes.length < 22 || bytes.length > maxSnapshotBytes)
-    throw new Error('Choose a YNAB ZIP up to 32 MB.')
+    throw new Error(m.importing_zip_size())
   let total = 0,
     entries = 0
   const files = unzipSync(bytes, {
@@ -48,9 +47,7 @@ export function readYnabExport(bytes: Uint8Array) {
         return false
       total += Math.max(entry.originalSize, entry.size)
       if (++entries > 2 || total > maxSnapshotBytes)
-        throw new Error(
-          'Expected one Plan and one Register, up to 32 MB uncompressed.',
-        )
+        throw new Error(m.importing_zip_entries())
       return true
     },
   })
@@ -67,9 +64,7 @@ export function readYnabExport(bytes: Uint8Array) {
     !r ||
     p.name.replace(/(?:Plan|Budget)(\.(?:csv|tsv))$/i, 'Register$1') !== r.name
   )
-    throw new Error(
-      'Choose the original YNAB Export Plan ZIP containing a matching Plan and Register.',
-    )
+    throw new Error(m.importing_zip_original())
   const delimiter = p.name.toLowerCase().endsWith('.tsv') ? '\t' : ','
   const plan = readTable(p.data, delimiter, [
       'Month',
@@ -88,9 +83,7 @@ export function readYnabExport(bytes: Uint8Array) {
       'Cleared',
     ])
   if (!plan.length || !('Assigned' in plan[0] || 'Budgeted' in plan[0]))
-    throw new Error(
-      'The export needs plan months with Assigned or Budgeted amounts.',
-    )
+    throw new Error(m.importing_needs_assigned())
   const name = p.name
     .replace(
       /(?: as of \d{4}-\d\d-\d\d.*?)? - (?:Plan|Budget)\.(?:csv|tsv)$/i,
@@ -105,8 +98,7 @@ export function readYnabExport(bytes: Uint8Array) {
   const accounts = [
     ...new Set([...register.map((row) => row.Account), ...cards]),
   ]
-  if (accounts.includes(''))
-    throw new Error('A register entry has no account name.')
+  if (accounts.includes('')) throw new Error(m.importing_missing_account_name())
   return {
     name,
     plan,
@@ -124,24 +116,23 @@ function readDate(value: string, order: DateOrder) {
     .match(/^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})$/)
     ?.slice(1)
   if (parts) {
-    const [y, m, d] =
+    const [y, mo, d] =
       order === 'YMD'
         ? parts
         : order === 'DMY'
           ? [parts[2], parts[1], parts[0]]
           : [parts[2], parts[0], parts[1]]
-    const date = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+    const date = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`
     if (transactionDateSchema.safeParse(date).success) return date
   }
-  throw new Error(
-    `Date “${value}” does not match ${order}. Check your YNAB date format.`,
-  )
+  throw new Error(m.importing_date_mismatch({ value, order }))
 }
 function readMonth(value: string) {
   const match = /^([A-Za-z]{3,9}) (\d{4})$/.exec(value)
-  const m = monthNames.indexOf(match?.[1].slice(0, 3) ?? '') + 1
-  if (!match || !m) throw new Error(`Unsupported plan month: ${value}.`)
-  return `${match[2]}-${String(m).padStart(2, '0')}-01`
+  const month = monthNames.indexOf(match?.[1].slice(0, 3) ?? '') + 1
+  if (!match || !month)
+    throw new Error(m.importing_unsupported_month({ value }))
+  return `${match[2]}-${String(month).padStart(2, '0')}-01`
 }
 function amount(value: string, decimal: string) {
   if (!value.trim()) return 0
@@ -153,7 +144,7 @@ function amount(value: string, decimal: string) {
       input,
     )
   if (!match || (match[1] && match[2]) || (bracketed && (match[1] || match[2])))
-    throw new Error(`Unsupported amount: ${value}.`)
+    throw new Error(m.importing_unsupported_amount({ value }))
   const [integer, fraction = '', ...extra] = match[3].trim().split(decimal)
   const group = decimal === ',' ? '\\.' : ','
   if (
@@ -163,15 +154,13 @@ function amount(value: string, decimal: string) {
       `^(?:\\d+|\\d{1,3}(?:[${group}'’\\s]\\d{3})+|\\d{1,2}(?:[${group}]\\d{2})+[${group}]\\d{3})$`,
     ).test(integer)
   )
-    throw new Error(
-      `Amount “${value}” does not match the export number format.`,
-    )
+    throw new Error(m.importing_amount_format({ value }))
   const result = Number(
     BigInt(integer.replace(/\D/g, '')) * 1000n +
       BigInt(fraction.padEnd(3, '0')),
   )
   if (!Number.isSafeInteger(result))
-    throw new Error('An amount is too large to import exactly.')
+    throw new Error(m.importing_amount_too_large())
   return match[1] || match[2] || bracketed ? -result : result
 }
 
@@ -200,7 +189,7 @@ export function exportSnapshot(
   const named = (name: string) => ({ id: name, name, deleted: false as const })
   function category(group: string, name: string) {
     if (!name) return null
-    if (!group) throw new Error(`Missing category group for ${name}.`)
+    if (!group) throw new Error(m.importing_missing_group({ name }))
     if (
       group === 'Inflow' &&
       ['Ready to Assign', 'To be Budgeted'].includes(name)
@@ -219,7 +208,7 @@ export function exportSnapshot(
   const accounts = new Map(
     source.accounts.map((name) => {
       const type = types.get(name)
-      if (!type) throw new Error(`Choose an account type for ${name}.`)
+      if (!type) throw new Error(m.importing_choose_account_type({ name }))
       return [
         name,
         { ...named(name), type, closed: false, balance: 0, cleared_balance: 0 },
@@ -230,7 +219,8 @@ export function exportSnapshot(
   for (const row of source.plan) {
     const date = readMonth(row.Month),
       id = category(row['Category Group'], row.Category)
-    if (!id) throw new Error(`A plan category is missing in ${row.Month}.`)
+    if (!id)
+      throw new Error(m.importing_month_category_missing({ month: row.Month }))
     let assignments = monthsByDate.get(date)
     if (!assignments) {
       assignments = new Map()
@@ -238,7 +228,10 @@ export function exportSnapshot(
     }
     if (assignments.has(id))
       throw new Error(
-        `Duplicate category in ${row.Month}: ${row.Category}. Use the full JSON snapshot to distinguish it.`,
+        m.importing_duplicate_category({
+          month: row.Month,
+          category: row.Category,
+        }),
       )
     assignments.set(
       id,
@@ -252,13 +245,11 @@ export function exportSnapshot(
       date = readDate(row.Date, order),
       cleared = row.Cleared.trim().toLowerCase()
     if (!['uncleared', 'cleared', 'reconciled'].includes(cleared))
-      throw new Error(`Unknown cleared status on register row ${i + 2}.`)
+      throw new Error(m.importing_unknown_cleared({ row: i + 2 }))
     const incoming = amount(row.Inflow, source.decimal),
       outgoing = amount(row.Outflow, source.decimal)
     if (incoming < 0 || outgoing < 0 || (incoming && outgoing))
-      throw new Error(
-        `Expected one inflow or outflow on register row ${i + 2}.`,
-      )
+      throw new Error(m.importing_one_amount({ row: i + 2 }))
     const net = incoming - outgoing,
       id = String(i),
       to = /^(?:Transfer|Payment)\s*:\s*(.+)$/i.exec(row.Payee)?.[1]

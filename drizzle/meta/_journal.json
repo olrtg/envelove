@@ -127,6 +127,13 @@
       "when": 1795953165969,
       "tag": "0017_chat_model",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1795955947685,
+      "tag": "0018_user_locale",
+      "breakpoints": true
     }
   ]
 }

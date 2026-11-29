@@ -1,0 +1,97 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "payees_name_required": "Ingresa un nombre de beneficiario.",
+  "payees_name_too_long": "Usa 100 caracteres o menos para el beneficiario.",
+  "payees_plan_not_found": "No se encontró el Plan",
+  "payees_duplicate": "Ya existe un beneficiario con este nombre",
+  "payees_payee_or_plan_not_found": "No se encontró el beneficiario o el Plan",
+  "payees_invalid_destination": "Selecciona otro beneficiario de este Plan",
+  "payees_not_found": "No se encontró el beneficiario",
+  "payees_combine_invalid": "Selecciona al menos dos beneficiarios actuales de este Plan.",
+  "payees_refresh_failed": "Se guardó el cambio. Recarga para actualizar los beneficiarios.",
+  "payees_combined": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Se combinó {count} beneficiario en {name}.",
+        "countPlural=other": "Se combinaron {count} beneficiarios en {name}."
+      }
+    }
+  ],
+  "payees_combine_failed": "No se pudieron combinar estos beneficiarios.",
+  "payees_check_name": "Revisa el nombre.",
+  "payees_create_failed": "No se pudo crear este beneficiario.",
+  "payees_rename_failed": "No se pudo renombrar este beneficiario.",
+  "payees_delete_failed": "No se pudo eliminar este beneficiario.",
+  "payees_title": "Beneficiarios",
+  "payees_description": "Reutiliza, renombra y consolida las contrapartes de este Plan.",
+  "payees_add": "Agregar beneficiario",
+  "payees_search": "Buscar beneficiarios",
+  "payees_ordinary_title": "Beneficiarios comunes",
+  "payees_transfer_note": "Los beneficiarios de transferencias se administran desde sus cuentas.",
+  "payees_empty_title": "Aún no hay beneficiarios",
+  "payees_empty_description": "Agrega un beneficiario aquí o crea uno al registrar una transacción.",
+  "payees_no_matches_title": "Ningún beneficiario coincide",
+  "payees_no_matches_description": "Prueba otra búsqueda o agrega un beneficiario nuevo.",
+  "payees_select_all_visible": "Seleccionar todos los beneficiarios visibles",
+  "payees_column_name": "Nombre",
+  "payees_column_transactions": "Transacciones",
+  "payees_column_actions": "Acciones",
+  "payees_select_payee": "Seleccionar {name}",
+  "payees_rename_payee": "Renombrar {name}",
+  "payees_delete_payee": "Eliminar {name}",
+  "payees_selected": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} beneficiario seleccionado",
+        "countPlural=other": "{count} beneficiarios seleccionados"
+      }
+    }
+  ],
+  "payees_combine_label": "Combinar y renombrar",
+  "payees_combine_placeholder": "Elige o escribe un beneficiario",
+  "payees_combine_keep": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Conserva un solo beneficiario para {count} transacción.",
+        "countPlural=other": "Conserva un solo beneficiario para {count} transacciones."
+      }
+    }
+  ],
+  "payees_select_another": "Selecciona otro beneficiario para combinar.",
+  "payees_clear_selection": "Borrar selección",
+  "payees_combine": "Combinar",
+  "payees_add_description": "Crea una contraparte reutilizable para este Plan.",
+  "payees_name_label": "Nombre",
+  "payees_creating": "Creando…",
+  "payees_create": "Crear beneficiario",
+  "payees_rename_title": "Renombrar beneficiario",
+  "payees_rename_description": "El nuevo nombre aparece en todas las transacciones anteriores.",
+  "payees_save_changes": "Guardar cambios",
+  "payees_delete_title": "¿Eliminar {name}?",
+  "payees_delete_unused": "Ninguna transacción usa este beneficiario. Esta acción no se puede deshacer.",
+  "payees_delete_used": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} transacción usa este beneficiario. Elige a dónde moverla antes de eliminarlo.",
+        "countPlural=other": "{count} transacciones usan este beneficiario. Elige a dónde moverlas antes de eliminarlo."
+      }
+    }
+  ],
+  "payees_reassign_to": "Reasignar transacciones a",
+  "payees_choose_destination": "Elige un destino",
+  "payees_no_payee": "Sin beneficiario",
+  "payees_deleting": "Eliminando…",
+  "payees_delete": "Eliminar beneficiario"
+}

@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { BudgetChat } from '#/features/chat/budget-chat'
 import { getChat } from '#/features/chat/chat.functions'
+import { m } from '#/paraglide/messages'
 
 export const Route = createFileRoute('/_authenticated/plans/$planId/chat')({
   validateSearch: (search) => ({
@@ -17,9 +18,7 @@ function ChatRoute() {
     <BudgetChat
       key={planId}
       planId={planId}
-      initialError={
-        connection ? 'Connection did not finish. Please try again.' : ''
-      }
+      initialError={connection ? m.chat_connection_failed() : ''}
       plan={plan}
       connected={connected}
       models={models}

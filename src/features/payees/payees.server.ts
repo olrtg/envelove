@@ -2,6 +2,7 @@ import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm'
 
 import { db } from '#/db'
 import { payees, plans, transactions } from '#/db/schema'
+import { m } from '#/paraglide/messages'
 
 import { getPayeeNameKey } from './payee.schemas'
 
@@ -242,7 +243,7 @@ export function combineOwnedPayees({
         )
         .all()
       if (ids.length < 2 || sources.length !== ids.length)
-        throw new Error('Select at least two current Payees from this Plan.')
+        throw new Error(m.payees_combine_invalid())
 
       const nameKey = getPayeeNameKey(name)
       const destination =

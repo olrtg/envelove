@@ -1,6 +1,5 @@
-import { getCountryProfile } from '#/lib/country-profiles'
-import type { CountryCode } from '#/lib/country-profiles'
 import { getDateTimeFormat, normalizeLocaleDigits } from '#/lib/intl-formats'
+import { getLocale } from '#/paraglide/runtime'
 
 type DatePart = 'day' | 'month' | 'year'
 
@@ -22,8 +21,9 @@ function toIsoDate(date: Date) {
   return date.toISOString().slice(0, 10)
 }
 
-export function formatTransactionDate(date: string, countryCode: CountryCode) {
-  return getDateTimeFormat(getCountryProfile(countryCode).locale, {
+// Spells the month in the app language, e.g. Oct 2, 2026 or 2 oct 2026.
+export function formatTransactionDate(date: string) {
+  return getDateTimeFormat(getLocale(), {
     dateStyle: 'medium',
     timeZone: 'UTC',
   }).format(toUtcDate(date))

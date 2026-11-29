@@ -93,6 +93,7 @@ import {
 } from '#/features/plans/plans.functions'
 import { authClient } from '#/lib/auth-client'
 import type { CountryCode, CurrencyCode } from '#/lib/country-profiles'
+import { m } from '#/paraglide/messages'
 
 const YnabDialog = lazy(() => import('#/features/importing/ynab-dialog'))
 
@@ -257,7 +258,7 @@ export function AppSidebar({
         params: { planId: newPlan.id },
       })
     } catch {
-      setCreatePlanError('Could not create this plan. Please try again.')
+      setCreatePlanError(m.plans_create_failed())
     } finally {
       setIsCreatingPlan(false)
     }
@@ -306,15 +307,14 @@ export function AppSidebar({
       setSettingsDraft(null)
       setIsSettingsOpen(false)
     } catch {
-      setSettingsError('Could not save these settings. Please try again.')
+      setSettingsError(m.plans_settings_save_failed())
     } finally {
       setIsSavingSettings(false)
     }
   }
 
   async function removePlan(id: string) {
-    if (pendingRetry())
-      throw new Error('Retry the interrupted save before deleting this plan.')
+    if (pendingRetry()) throw new Error(m.plans_delete_retry_first())
     await exclusive(async () => {
       const remaining = await deletePlanFn({ data: { id } })
       forgetPlanHistory(id)
@@ -386,12 +386,12 @@ export function AppSidebar({
                         to="/plans/$planId"
                       >
                         <LayoutDashboard />
-                        <span>Plan</span>
+                        <span>{m.shell_nav_plan()}</span>
                       </Link>
                     ) : (
                       <>
                         <LayoutDashboard />
-                        <span>Plan</span>
+                        <span>{m.shell_nav_plan()}</span>
                       </>
                     )}
                   </SidebarMenuButton>
@@ -408,12 +408,12 @@ export function AppSidebar({
                         to="/plans/$planId/reflect"
                       >
                         <ReceiptText />
-                        <span>Reflect</span>
+                        <span>{m.shell_nav_reflect()}</span>
                       </Link>
                     ) : (
                       <>
                         <ReceiptText />
-                        <span>Reflect</span>
+                        <span>{m.shell_nav_reflect()}</span>
                       </>
                     )}
                   </SidebarMenuButton>
@@ -431,12 +431,12 @@ export function AppSidebar({
                         search={{ connection: undefined }}
                       >
                         <MessageCircle />
-                        <span>Budget chat</span>
+                        <span>{m.shell_nav_budget_chat()}</span>
                       </Link>
                     ) : (
                       <>
                         <MessageCircle />
-                        <span>Budget chat</span>
+                        <span>{m.shell_nav_budget_chat()}</span>
                       </>
                     )}
                   </SidebarMenuButton>
@@ -453,12 +453,12 @@ export function AppSidebar({
                         to="/plans/$planId/accounts"
                       >
                         <WalletCards />
-                        <span>All Accounts</span>
+                        <span>{m.shell_nav_all_accounts()}</span>
                       </Link>
                     ) : (
                       <>
                         <WalletCards />
-                        <span>All Accounts</span>
+                        <span>{m.shell_nav_all_accounts()}</span>
                       </>
                     )}
                   </SidebarMenuButton>
@@ -480,7 +480,7 @@ export function AppSidebar({
             <SidebarMenuItem>
               <SidebarMenuButton onClick={() => setAmountsHidden(!hidden)}>
                 {hidden ? <Eye /> : <EyeOff />}
-                {hidden ? 'Show amounts' : 'Hide amounts'}
+                {hidden ? m.shell_show_amounts() : m.shell_hide_amounts()}
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -568,8 +568,8 @@ function PlanSwitcher({
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">
                   {isLoading
-                    ? 'Loading plans…'
-                    : (activePlan?.name ?? 'No plans yet')}
+                    ? m.shell_loading_plans()
+                    : (activePlan?.name ?? m.shell_no_plans())}
                 </span>
                 <span className="truncate text-xs text-muted-foreground">
                   {user.email}
@@ -588,11 +588,11 @@ function PlanSwitcher({
             <DropdownMenuGroup>
               <DropdownMenuItem className="gap-2 py-2" onSelect={onCreatePlan}>
                 <PlusCircle className="text-muted-foreground" />
-                New plan
+                {m.shell_new_plan()}
               </DropdownMenuItem>
               <DropdownMenuItem className="gap-2 py-2" onSelect={onImport}>
                 <FileInput />
-                Import from YNAB
+                {m.shell_import_from_ynab()}
               </DropdownMenuItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger
@@ -600,7 +600,7 @@ function PlanSwitcher({
                   disabled={plans.length === 0}
                 >
                   <FolderOpen className="text-muted-foreground" />
-                  Switch plan
+                  {m.shell_switch_plan()}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="min-w-52">
                   <DropdownMenuGroup>
@@ -629,13 +629,13 @@ function PlanSwitcher({
                     to="/plans/$planId/payees"
                   >
                     <ContactRound />
-                    Manage Payees
+                    {m.shell_manage_payees()}
                   </Link>
                 </DropdownMenuItem>
               ) : (
                 <DropdownMenuItem className="gap-2 py-2" disabled>
                   <ContactRound />
-                  Manage Payees
+                  {m.shell_manage_payees()}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
@@ -644,7 +644,7 @@ function PlanSwitcher({
                 onSelect={onOpenSettings}
               >
                 <Settings />
-                Plan settings
+                {m.plans_settings_title()}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -652,7 +652,7 @@ function PlanSwitcher({
               <DropdownMenuItem asChild className="gap-2 py-2">
                 <Link to="/settings">
                   <Settings />
-                  Account settings
+                  {m.shell_account_settings()}
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -667,7 +667,7 @@ function PlanSwitcher({
                 ) : (
                   <LogOut />
                 )}
-                Sign out
+                {m.auth_sign_out()}
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
@@ -712,21 +712,22 @@ function CreatePlanDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Create a new plan</DialogTitle>
+            <DialogTitle>{m.plans_create_title()}</DialogTitle>
             <DialogDescription>
-              Name your plan and choose the country whose currency and number
-              formatting you want to use.
+              {m.plans_create_description()}
             </DialogDescription>
           </DialogHeader>
 
           <FieldGroup className="py-2">
             <Field>
-              <FieldLabel htmlFor="new-plan-name">Plan name</FieldLabel>
+              <FieldLabel htmlFor="new-plan-name">
+                {m.plans_name_label()}
+              </FieldLabel>
               <Input
                 autoFocus
                 id="new-plan-name"
                 onChange={(event) => updateDraft('name', event.target.value)}
-                placeholder="e.g. Household budget"
+                placeholder={m.plans_name_placeholder()}
                 value={draft.name}
               />
             </Field>
@@ -748,14 +749,14 @@ function CreatePlanDialog({
               type="button"
               variant="outline"
             >
-              Cancel
+              {m.common_cancel()}
             </Button>
             <Button
               disabled={!draft.name.trim() || !draft.currency || isCreating}
               type="submit"
             >
               {isCreating && <Spinner data-icon="inline-start" />}
-              {isCreating ? 'Creating…' : 'Create plan'}
+              {isCreating ? m.plans_creating() : m.plans_create()}
             </Button>
           </DialogFooter>
         </form>
@@ -796,16 +797,15 @@ function PlanSettingsDialog({
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Plan settings</DialogTitle>
+          <DialogTitle>{m.plans_settings_title()}</DialogTitle>
           <DialogDescription>
-            Choose the plan name, country, and currency. Changing currency does
-            not convert existing amounts.
+            {m.plans_settings_description()}
           </DialogDescription>
         </DialogHeader>
 
         <FieldGroup className="py-2">
           <Field>
-            <FieldLabel htmlFor="plan-name">Plan name</FieldLabel>
+            <FieldLabel htmlFor="plan-name">{m.plans_name_label()}</FieldLabel>
             <Input
               id="plan-name"
               onChange={(event) => updateDraft('name', event.target.value)}
@@ -820,7 +820,7 @@ function PlanSettingsDialog({
           />
 
           <div className="flex flex-col gap-3">
-            <p className="text-sm font-medium">Advanced</p>
+            <p className="text-sm font-medium">{m.plans_advanced()}</p>
             <Field className="items-start" orientation="horizontal">
               <Checkbox
                 aria-describedby="default-transaction-cleared-description"
@@ -832,12 +832,10 @@ function PlanSettingsDialog({
               />
               <div className="flex flex-col gap-1">
                 <FieldLabel htmlFor="default-transaction-cleared">
-                  Mark new Transactions as Cleared
+                  {m.plans_default_cleared_label()}
                 </FieldLabel>
                 <FieldDescription id="default-transaction-cleared-description">
-                  New Transactions dated today or earlier start as Cleared.
-                  Existing Transactions are not changed, and you can change the
-                  status before saving.
+                  {m.plans_default_cleared_description()}
                 </FieldDescription>
               </div>
             </Field>
@@ -852,11 +850,10 @@ function PlanSettingsDialog({
               />
               <div className="flex flex-col gap-1">
                 <FieldLabel htmlFor="show-after-reconciliation">
-                  Always show reconciled transactions after reconciliation
+                  {m.plans_show_reconciled_label()}
                 </FieldLabel>
                 <FieldDescription id="show-after-reconciliation-description">
-                  Keep the full register visible when you finish. You can still
-                  hide reconciled transactions manually.
+                  {m.plans_show_reconciled_description()}
                 </FieldDescription>
               </div>
             </Field>
@@ -872,14 +869,14 @@ function PlanSettingsDialog({
             onDelete={onDelete}
           />
           <Button onClick={() => onOpenChange(false)} variant="outline">
-            Cancel
+            {m.common_cancel()}
           </Button>
           <Button
             disabled={!draft.name.trim() || !draft.currency || isSaving}
             onClick={() => void onSave()}
           >
             {isSaving && <Spinner data-icon="inline-start" />}
-            {isSaving ? 'Saving…' : 'Save changes'}
+            {isSaving ? m.common_saving() : m.plans_save_changes()}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -905,11 +902,7 @@ function DeletePlanConfirmation({
     try {
       await onDelete()
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Could not delete this plan. Please try again.',
-      )
+      setError(cause instanceof Error ? cause.message : m.plans_delete_failed())
       setBusy(false)
     }
   }
@@ -929,28 +922,29 @@ function DeletePlanConfirmation({
           variant="destructive"
           disabled={disabled}
         >
-          Delete plan…
+          {m.plans_delete_trigger()}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="break-all">
-            Delete “{planName}”?
+            {m.plans_delete_title({ name: planName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            This permanently deletes this plan and all its accounts,
-            transactions, categories, and history. This cannot be undone.
+            {m.plans_delete_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <FieldError>{error}</FieldError>}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>
+            {m.common_cancel()}
+          </AlertDialogCancel>
           <Button
             variant="destructive"
             disabled={busy}
             onClick={() => void confirm()}
           >
-            {busy ? 'Deleting…' : 'Delete plan'}
+            {busy ? m.plans_deleting() : m.plans_delete()}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

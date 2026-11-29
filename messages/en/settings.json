@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "settings_title": "Account settings",
+  "settings_language_title": "Language",
+  "settings_language_description": "The language Envelove uses on all your devices. Amounts and dates still follow each Plan’s country.",
+  "settings_language_label": "App language",
+  "settings_language_failed": "Could not save your language. Please try again.",
+  "settings_ai_title": "AI connections",
+  "settings_ai_description": "Used across all your Plans. Other people on this server manage their own connections.",
+  "settings_openrouter_description": "Pay for budget chat with your OpenRouter credits.",
+  "settings_connected": "Connected",
+  "settings_not_connected": "Not connected",
+  "settings_disconnect_note_before": "Disconnecting removes Envelove’s key for all your Plans. To revoke it at the provider, visit",
+  "settings_openrouter_key_settings": "OpenRouter key settings",
+  "settings_authorize_note": "Authorize Envelove on OpenRouter. Your self-hosted server stores the issued key encrypted; you don’t need to paste a key here.",
+  "settings_preview_disabled": "Real connections are disabled in the auto-sign-in preview.",
+  "settings_shares_data": "Only sending a chat question shares budget data.",
+  "settings_disconnect": "Disconnect OpenRouter",
+  "settings_connect": "Connect OpenRouter",
+  "settings_connection_failed": "Connection did not finish. Please try again.",
+  "settings_update_failed": "Could not update your connection. Check the server setup and try again.",
+  "settings_back_to_chat": "Back to budget chat"
+}

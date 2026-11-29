@@ -33,29 +33,41 @@ import {
 } from '#/features/plans/plan-month'
 import type { PlanMonth } from '#/features/plans/plan-month'
 import { changeTarget } from './categories.functions'
-import { targetSchema } from './category-target'
+import {
+  targetBehaviorLabel,
+  targetFrequencyLabel,
+  targetKindLabel,
+  targetSchema,
+  targetSummary,
+} from './category-target'
 import type { CategoryTarget } from './category-target'
 import type { TargetChange } from './category.schemas'
 import type { Category } from './category-ordering'
 import type { PlanCurrency } from './activity-cell'
+import { getDateTimeFormat } from '#/lib/intl-formats'
+import { m } from '#/paraglide/messages'
+import { getLocale } from '#/paraglide/runtime'
 
-const weekdays = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-]
+// Weekday names follow the app language. 2023-01-01 was a Sunday.
+function weekdayNames() {
+  const format = getDateTimeFormat(getLocale(), {
+    weekday: 'long',
+    timeZone: 'UTC',
+  })
+  return Array.from({ length: 7 }, (_, i) =>
+    format.format(new Date(Date.UTC(2023, 0, 1 + i))),
+  )
+}
 const frequencies = ['Weekly', 'Monthly', 'Yearly', 'Custom'] as const
 export function progressLabel(
   p: NonNullable<Category['progress']>,
   money: (value: number) => string,
 ) {
-  if (p.snoozed) return 'Snoozed'
-  if (p.optional && p.remaining) return 'Saving over time'
-  return p.remaining ? `${money(p.remaining)} underfunded` : 'Target met'
+  if (p.snoozed) return m.targets_progress_snoozed()
+  if (p.optional && p.remaining) return m.targets_progress_saving_over_time()
+  return p.remaining
+    ? m.targets_progress_underfunded({ amount: money(p.remaining) })
+    : m.targets_progress_met()
 }
 
 export function TargetPanel({
@@ -92,12 +104,12 @@ export function TargetPanel({
       await onSaved()
       setEditing(false)
     } catch {
-      setError('Could not save the target. Please try again.')
+      setError(m.targets_save_failed())
     } finally {
       setBusy(false)
     }
   }
-  const subtitle = `${formatPlanMonth(month)} · Category target`
+  const subtitle = m.targets_panel_subtitle({ month: formatPlanMonth(month) })
   const body = (
     <div className="flex flex-col gap-5 px-4 pb-5">
       {editing && !hidden ? (
@@ -112,32 +124,39 @@ export function TargetPanel({
         />
       ) : !target ? (
         <>
-          <p className="text-muted-foreground">
-            Choose how much to set aside and when you need it.
-          </p>
+          <p className="text-muted-foreground">{m.targets_empty()}</p>
           <Button disabled={hidden} onClick={() => setEditing(true)}>
-            Create target
+            {m.targets_create()}
           </Button>
         </>
       ) : (
         <>
           <div className="flex flex-col gap-1">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {target.frequency} target
+              {targetKindLabel(target.frequency)}
             </p>
             <h3 className="font-heading text-xl font-semibold">
-              {target.behavior} {money(target.amount)}
+              {targetSummary(target.behavior, money(target.amount))}
             </h3>
             <p className="text-muted-foreground">
               {target.frequency === 'Weekly'
-                ? `Every ${weekdays[target.day]}`
+                ? m.targets_schedule_every_weekday({
+                    weekday: weekdayNames()[target.day],
+                  })
                 : target.frequency === 'Monthly'
                   ? target.day
-                    ? `By day ${target.day} of each month`
-                    : 'By the last day of each month'
+                    ? m.targets_schedule_monthly_day({ day: target.day })
+                    : m.targets_schedule_monthly_last_day()
                   : target.due
-                    ? `By ${p?.due ?? target.due}${target.repeatMonths ? ` · Every ${target.repeatMonths} month${target.repeatMonths === 1 ? '' : 's'}` : ''}`
-                    : 'No due date'}
+                    ? target.repeatMonths
+                      ? m.targets_schedule_by_date_repeating({
+                          date: p?.due ?? target.due,
+                          count: target.repeatMonths,
+                        })
+                      : m.targets_schedule_by_date({
+                          date: p?.due ?? target.due,
+                        })
+                    : m.targets_schedule_no_due_date()}
             </p>
           </div>
           {p ? (
@@ -146,7 +165,7 @@ export function TargetPanel({
                 <strong>{progressLabel(p, money)}</strong>
                 {!p.snoozed && (
                   <progress
-                    aria-label="Monthly target progress"
+                    aria-label={m.targets_progress_bar_label()}
                     className="h-2 w-full accent-primary"
                     max={1}
                     value={
@@ -156,13 +175,13 @@ export function TargetPanel({
                 )}
               </div>
               <dl className="grid grid-cols-[1fr_auto] gap-2">
-                <dt>This month’s target</dt>
+                <dt>{m.targets_this_month()}</dt>
                 <dd>{money(p.monthly)}</dd>
-                <dt>Assigned</dt>
+                <dt>{m.targets_assigned()}</dt>
                 <dd>{money(category.assigned)}</dd>
                 {!p.snoozed && (
                   <>
-                    <dt>To go</dt>
+                    <dt>{m.targets_to_go()}</dt>
                     <dd>{money(p.remaining)}</dd>
                   </>
                 )}
@@ -173,8 +192,8 @@ export function TargetPanel({
                   onClick={() => void persist({ month, today, fund: true })}
                 >
                   {assignable
-                    ? `Assign ${money(assignable)}`
-                    : 'No money ready to assign'}
+                    ? m.targets_assign_amount({ amount: money(assignable) })
+                    : m.targets_no_money_ready()}
                 </Button>
               )}
               <Button
@@ -182,13 +201,11 @@ export function TargetPanel({
                 variant="outline"
                 onClick={() => void persist({ month, snooze: !p.snoozed })}
               >
-                {p.snoozed ? 'Unsnooze target' : 'Snooze for this month'}
+                {p.snoozed ? m.targets_unsnooze() : m.targets_snooze()}
               </Button>
             </>
           ) : (
-            <p className="text-muted-foreground">
-              This target is not active this month.
-            </p>
+            <p className="text-muted-foreground">{m.targets_inactive()}</p>
           )}
           <div className="flex justify-between">
             <Button
@@ -196,14 +213,14 @@ export function TargetPanel({
               disabled={hidden || busy}
               onClick={() => setEditing(true)}
             >
-              Edit target
+              {m.targets_edit()}
             </Button>
             <Button
               variant="ghost"
               disabled={busy}
               onClick={() => void persist({ target: null })}
             >
-              Delete target
+              {m.targets_delete()}
             </Button>
           </div>
         </>
@@ -234,7 +251,7 @@ export function TargetPanel({
     )
   return (
     <aside
-      aria-label="Category target"
+      aria-label={m.targets_panel_label()}
       className="sticky top-0 flex max-h-screen w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background text-sm xl:w-80"
     >
       <header className="flex items-start justify-between gap-2 border-b p-4">
@@ -247,7 +264,7 @@ export function TargetPanel({
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="Close category target"
+          aria-label={m.targets_close()}
           onClick={onClose}
         >
           <X />
@@ -353,7 +370,7 @@ function TargetEditor({
                 : 0,
         })
         if (!result.success) {
-          setError('Enter a positive amount and a valid target date.')
+          setError(m.targets_invalid_input())
           return
         }
         onSave(result.data)
@@ -361,7 +378,7 @@ function TargetEditor({
     >
       <FieldGroup>
         <Choice
-          label="Frequency"
+          label={m.targets_frequency_label()}
           value={frequency}
           onChange={(v) => {
             const next = frequencies.find((f) => f === v)!
@@ -372,13 +389,13 @@ function TargetEditor({
         >
           {frequencies.map((f) => (
             <SelectItem key={f} value={f}>
-              {f}
+              {targetFrequencyLabel(f)}
             </SelectItem>
           ))}
         </Choice>
         <Field>
           <FieldLabel htmlFor="target-amount">
-            Amount ({currency.currencyCode})
+            {m.targets_amount_label({ currency: currency.currencyCode })}
           </FieldLabel>
           <Input
             id="target-amount"
@@ -389,19 +406,29 @@ function TargetEditor({
           />
         </Field>
         <Choice
-          label="I want to"
+          label={m.targets_behavior_label()}
           value={behavior}
           onChange={(v) => setBehavior(v as CategoryTarget['behavior'])}
         >
-          <SelectItem value="Set aside">Set aside</SelectItem>
-          <SelectItem value="Fill up to">Fill up to</SelectItem>
+          <SelectItem value="Set aside">
+            {targetBehaviorLabel('Set aside')}
+          </SelectItem>
+          <SelectItem value="Fill up to">
+            {targetBehaviorLabel('Fill up to')}
+          </SelectItem>
           {frequency === 'Custom' && (
-            <SelectItem value="Have a balance of">Have a balance of</SelectItem>
+            <SelectItem value="Have a balance of">
+              {targetBehaviorLabel('Have a balance of')}
+            </SelectItem>
           )}
         </Choice>
         {frequency === 'Weekly' && (
-          <Choice label="Every" value={day} onChange={(v) => setDay(Number(v))}>
-            {weekdays.map((d, i) => (
+          <Choice
+            label={m.targets_every_label()}
+            value={day}
+            onChange={(v) => setDay(Number(v))}
+          >
+            {weekdayNames().map((d, i) => (
               <SelectItem key={d} value={String(i)}>
                 {d}
               </SelectItem>
@@ -409,11 +436,15 @@ function TargetEditor({
           </Choice>
         )}
         {frequency === 'Monthly' && (
-          <Choice label="By" value={day} onChange={(v) => setDay(Number(v))}>
-            <SelectItem value="0">Last day of month</SelectItem>
+          <Choice
+            label={m.targets_by_label()}
+            value={day}
+            onChange={(v) => setDay(Number(v))}
+          >
+            <SelectItem value="0">{m.targets_last_day_option()}</SelectItem>
             {Array.from({ length: 31 }, (_, i) => (
               <SelectItem value={String(i + 1)} key={i}>
-                Day {i + 1}
+                {m.targets_day_option({ day: i + 1 })}
               </SelectItem>
             ))}
           </Choice>
@@ -425,12 +456,12 @@ function TargetEditor({
               checked={dated}
               onChange={(e) => setDated(e.target.checked)}
             />{' '}
-            Due by date
+            {m.targets_due_by_date()}
           </FieldLabel>
         )}
         {long && (!balance || dated) && (
           <Field>
-            <FieldLabel htmlFor="target-due">Due on</FieldLabel>
+            <FieldLabel htmlFor="target-due">{m.targets_due_on()}</FieldLabel>
             <Input
               type="date"
               id="target-due"
@@ -449,12 +480,12 @@ function TargetEditor({
                 checked={repeat}
                 onChange={(e) => setRepeat(e.target.checked)}
               />{' '}
-              Repeat
+              {m.targets_repeat()}
             </FieldLabel>
             {repeat && (
               <div className="flex gap-2">
                 <Choice
-                  label="Every"
+                  label={m.targets_every_label()}
                   value={interval}
                   onChange={(v) => setInterval(Number(v))}
                 >
@@ -465,12 +496,12 @@ function TargetEditor({
                   ))}
                 </Choice>
                 <Choice
-                  label="Unit"
+                  label={m.targets_unit_label()}
                   value={unit}
                   onChange={(v) => setUnit(Number(v))}
                 >
-                  <SelectItem value="1">Months</SelectItem>
-                  <SelectItem value="12">Years</SelectItem>
+                  <SelectItem value="1">{m.targets_unit_months()}</SelectItem>
+                  <SelectItem value="12">{m.targets_unit_years()}</SelectItem>
                 </Choice>
               </div>
             )}
@@ -488,10 +519,10 @@ function TargetEditor({
             variant="outline"
             onClick={onCancel}
           >
-            Cancel
+            {m.common_cancel()}
           </Button>
           <Button disabled={busy} type="submit">
-            Save target
+            {m.targets_save()}
           </Button>
         </div>
       </FieldGroup>

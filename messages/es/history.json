@@ -1,0 +1,67 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "history_group_label": "Historial del Plan",
+  "history_retry_save": "Reintentar guardado",
+  "history_undid": "Se deshizo: {description}.",
+  "history_redid": "Se rehízo: {description}.",
+  "history_undid_hidden": "Se deshizo el último cambio.",
+  "history_redid_hidden": "Se rehízo el último cambio.",
+  "history_undo_failed": "No se pudo deshacer: {error}",
+  "history_redo_failed": "No se pudo rehacer: {error}",
+  "history_view_refresh_failed": "El cambio se guardó. Recarga para actualizar la vista.",
+  "history_save_preparation_failed": "No se envió nada. Abre Envelove con HTTPS o usa un navegador que admita identificadores aleatorios seguros.",
+  "history_save_in_progress": "Hay otra acción guardándose",
+  "history_save_unknown": "No se sabe si se guardó. Usa Reintentar guardado antes de hacer otro cambio.",
+  "history_retry_first": "Primero reintenta el guardado interrumpido",
+  "history_plan_not_found": "Plan no encontrado",
+  "history_record_not_found": "Registro no encontrado",
+  "history_invalid_retry": "Reintento no válido",
+  "history_entry_unavailable": "La entrada del historial no está disponible",
+  "history_conflict": "Los datos afectados o sus relaciones cambiaron en otra sesión. No se revirtió nada.",
+  "history_description_names": "{label}: {names}",
+  "history_description_assignment": "{description} ({before} → {after} en {month})",
+  "history_set_category_assigned": "cambio de asignación",
+  "history_change_target": "cambio de meta de categoría",
+  "history_fund_target": "asignación a meta",
+  "history_move_money": "movimiento de dinero",
+  "history_create_account": "creación de cuenta",
+  "history_update_account": "actualización de cuenta",
+  "history_create_category_group": "creación de grupo de categorías",
+  "history_update_category_group_name": "cambio de nombre de grupo de categorías",
+  "history_create_category": "creación de categoría",
+  "history_update_category_name": "cambio de nombre de categoría",
+  "history_update_category_hidden": "cambio de visibilidad de categoría",
+  "history_reorder_category_groups": "reordenamiento de grupos de categorías",
+  "history_move_category": "movimiento de categoría",
+  "history_delete_category": "eliminación de categoría",
+  "history_delete_category_group": "eliminación de grupo de categorías",
+  "history_create_payee": "creación de beneficiario",
+  "history_rename_payee": "cambio de nombre de beneficiario",
+  "history_delete_payee": "eliminación de beneficiario",
+  "history_update_plan_settings": "actualización de la configuración del Plan",
+  "history_reconcile_account": "conciliación de cuenta",
+  "history_create_transaction": "creación de transacción",
+  "history_update_transaction": "actualización de transacción",
+  "history_delete_transaction": "eliminación de transacción",
+  "history_combine_payees": "combinación de {count} beneficiarios en {name}",
+  "history_bulk_delete_transactions": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "eliminación de {count} transacción",
+        "countPlural=other": "eliminación de {count} transacciones"
+      }
+    }
+  ],
+  "history_bulk_update_transactions": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "actualización de {count} transacción",
+        "countPlural=other": "actualización de {count} transacciones"
+      }
+    }
+  ]
+}

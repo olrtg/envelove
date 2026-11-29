@@ -10,13 +10,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
-import { accountTypeDetails } from '#/features/accounts/account-types'
+import { accountTypeLabel } from '#/features/accounts/account-types'
 import { accountTypes } from '#/features/accounts/account.schemas'
 import type { AccountType } from '#/features/accounts/account.schemas'
 import { currencyCodes } from '#/lib/country-profiles'
 import type { CurrencyCode } from '#/lib/country-profiles'
 import { exportSnapshot } from './ynab-export'
 import type { NativeExport, DateOrder } from './ynab-export'
+import { m } from '#/paraglide/messages'
 
 function Choice<T extends string>({
   id,
@@ -36,14 +37,14 @@ function Choice<T extends string>({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select value={value} onValueChange={(v) => onChange(v as T)}>
         <SelectTrigger id={id} className="w-full">
-          <SelectValue placeholder="Choose…" />
+          <SelectValue placeholder={m.importing_choose()} />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
             {options.map((option) => (
               <SelectItem key={option} value={option}>
                 {accountTypes.includes(option as AccountType)
-                  ? accountTypeDetails[option as AccountType].label
+                  ? accountTypeLabel(option as AccountType)
                   : option}
               </SelectItem>
             ))}
@@ -69,15 +70,14 @@ export function ExportOptions({
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-3">
       <div>
-        <h3 className="font-medium">Match your YNAB settings</h3>
+        <h3 className="font-medium">{m.importing_match_title()}</h3>
         <p className="text-muted-foreground">
-          The ZIP has no currency code or account types. Choose the settings
-          used in {source.name}.
+          {m.importing_match_description({ name: source.name })}
         </p>
       </div>
       <Choice
         id="export-currency"
-        label="Plan currency"
+        label={m.importing_plan_currency()}
         value={currency}
         options={currencyCodes}
         onChange={setCurrency}
@@ -85,7 +85,7 @@ export function ExportOptions({
       {source.register.length > 0 && (
         <Choice
           id="export-dates"
-          label={`Date order (file: ${source.register[0].Date})`}
+          label={m.importing_date_order({ date: source.register[0].Date })}
           value={order}
           options={['DMY', 'MDY', 'YMD'] as const}
           onChange={setOrder}
@@ -107,9 +107,7 @@ export function ExportOptions({
       ))}
       {error && (
         <FieldError>
-          {hidden
-            ? 'Cannot preview this ZIP. Show amounts to see the details.'
-            : error}
+          {hidden ? m.importing_preview_failed_hidden() : error}
         </FieldError>
       )}
       <Button
@@ -126,12 +124,12 @@ export function ExportOptions({
             setError('')
           } catch (e) {
             setError(
-              e instanceof Error ? e.message : 'Could not read the export.',
+              e instanceof Error ? e.message : m.importing_read_export_failed(),
             )
           }
         }}
       >
-        Preview ZIP import
+        {m.importing_preview_zip()}
       </Button>
     </section>
   )

@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-start/server'
 
 import { requireUser } from '#/lib/auth-session.server'
+import { m } from '#/paraglide/messages'
 
 import {
   combinePayeesSchema,
@@ -34,7 +35,7 @@ export const getPayees = createServerFn({ method: 'GET' })
 
     if (!payees) {
       setResponseStatus(404)
-      throw new Error('Plan not found')
+      throw new Error(m.payees_plan_not_found())
     }
 
     return payees
@@ -81,11 +82,11 @@ function unwrapPayeeMutation(result: PayeeMutationResult) {
 
   if (result.status === 'duplicate') {
     setResponseStatus(409)
-    throw new Error('A Payee with this name already exists')
+    throw new Error(m.payees_duplicate())
   }
 
   setResponseStatus(404)
-  throw new Error('Payee or Plan not found')
+  throw new Error(m.payees_payee_or_plan_not_found())
 }
 
 function unwrapDeleteMutation(result: DeletePayeeResult) {
@@ -93,11 +94,11 @@ function unwrapDeleteMutation(result: DeletePayeeResult) {
 
   if (result.status === 'invalid_destination') {
     setResponseStatus(400)
-    throw new Error('Select another Payee from this Plan')
+    throw new Error(m.payees_invalid_destination())
   }
 
   setResponseStatus(404)
-  throw new Error('Payee not found')
+  throw new Error(m.payees_not_found())
 }
 
 export const createPayee = savedAction(createPayeeRequest)

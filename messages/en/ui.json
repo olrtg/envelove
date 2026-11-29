@@ -1,0 +1,10 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "ui_close": "Close",
+  "ui_sidebar": "Sidebar",
+  "ui_sidebar_description": "Displays the mobile sidebar.",
+  "ui_toggle_sidebar": "Toggle Sidebar",
+  "ui_loading": "Loading",
+  "ui_scroll_to_end": "Scroll to end",
+  "ui_scroll_to_start": "Scroll to start"
+}

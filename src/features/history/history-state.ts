@@ -1,4 +1,5 @@
 import { createId } from '#/lib/id'
+import { m } from '#/paraglide/messages'
 import type { HistoryReceipt } from './history.schemas'
 
 type Stack = { undo: HistoryReceipt[]; redo: HistoryReceipt[] }
@@ -17,10 +18,9 @@ export function historyRequestIds() {
   try {
     return { requestId: createId(), tabId: (tabId ??= createId()) }
   } catch (cause) {
-    throw new SavePreparationError(
-      'Nothing was sent. Open Envelove over HTTPS or use a browser that supports secure random IDs.',
-      { cause },
-    )
+    throw new SavePreparationError(m.history_save_preparation_failed(), {
+      cause,
+    })
   }
 }
 
@@ -57,7 +57,7 @@ export function clearHistory() {
   changed()
 }
 export async function exclusive<T>(run: () => Promise<T>): Promise<T> {
-  if (busy) throw new Error('Another saved action is in progress')
+  if (busy) throw new Error(m.history_save_in_progress())
   busy = true
   changed()
   try {
@@ -92,9 +92,7 @@ export async function requestWithRetry<T>(
       retry = resume
       onInterrupted?.(resume)
       changed()
-      throw new InterruptedSaveError(
-        'The save result is unknown. Use Retry before making another saved change.',
-      )
+      throw new InterruptedSaveError(m.history_save_unknown())
     }
     throw error
   }
@@ -118,7 +116,7 @@ export function savedAction<TData, TResult>(
       ) {
         return exclusive(() => requestWithRetry(interrupted!.resume, remember))
       }
-      throw new Error('Retry the interrupted save first')
+      throw new Error(m.history_retry_first())
     }
     interrupted = undefined
     const started = epoch

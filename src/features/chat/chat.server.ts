@@ -11,6 +11,7 @@ import { db } from '#/db'
 import { openRouterConnections, plans } from '#/db/schema'
 import { spendingTotals } from '#/features/reports/reports.server'
 import { monthOfDate, addMonths } from '#/features/plans/plan-month'
+import { m } from '#/paraglide/messages'
 import { budgetChatAdapter } from './openrouter.server'
 
 // OpenRouter list prices in US dollars per million input and output tokens.
@@ -76,7 +77,7 @@ export function resolveChatSettings(
   model?: string | null,
   effort?: string | null,
 ) {
-  const id = models.find((m) => m.id === model)?.id ?? defaultModel
+  const id = models.find((item) => item.id === model)?.id ?? defaultModel
   return {
     model: id,
     effort: clampReasoningLevel(
@@ -114,7 +115,7 @@ export function chatPlan(owner: string, planId: string) {
     .from(plans)
     .where(and(eq(plans.ownerId, owner), eq(plans.id, planId)))
     .get()
-  if (!plan) throw new Error('Plan not found')
+  if (!plan) throw new Error(m.chat_plan_not_found())
   return plan
 }
 
@@ -168,7 +169,7 @@ export async function answerBudgetQuestion(
     }))
     .filter((message) => message.content)
     .slice(-9)
-  if (messages.at(-1)?.role !== 'user') throw new Error('Ask a question first.')
+  if (messages.at(-1)?.role !== 'user') throw new Error(m.chat_ask_first())
   const data = spendingContext(owner, input.planId, input.today)
   const { model, effort } = resolveChatSettings(input.model, input.effort)
   const adapter = await budgetChatAdapter(owner, model)

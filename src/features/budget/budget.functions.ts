@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-start/server'
 
 import { requireUser } from '#/lib/auth-session.server'
+import { m } from '#/paraglide/messages'
 
 import {
   moneyMoveOptionsSchema,
@@ -30,12 +31,12 @@ const setCategoryAssignedRequest = createServerFn({ method: 'POST' })
 
       if (!result) {
         setResponseStatus(404)
-        throw new Error('Category not found')
+        throw new Error(m.budget_category_not_found())
       }
 
       if (result.status === 'invalid_amount') {
         setResponseStatus(400)
-        throw new Error('Amount does not match the Plan currency precision')
+        throw new Error(m.budget_amount_precision())
       }
 
       return result
@@ -50,7 +51,7 @@ export const getMoneyMoveOptions = createServerFn({ method: 'GET' })
     const result = findOwnedMoneyMoveOptions({ ownerId: user.id, ...data })
     if (!result) {
       setResponseStatus(404)
-      throw new Error('Plan not found')
+      throw new Error(m.budget_plan_not_found())
     }
     return result
   })
@@ -65,17 +66,14 @@ const moveMoneyRequest = createServerFn({ method: 'POST' })
       if (result.status === 'ok') return result
 
       const errors = {
-        not_found: 'Plan not found',
-        invalid_endpoint: 'Choose a different visible Category in this Plan.',
-        invalid_amount:
-          'Enter a positive amount within the Plan currency precision and supported range.',
-        nothing_to_cover:
-          'There is no longer a shortfall to cover. Reload to see the latest budget.',
-        source_empty:
-          'This source no longer has money to cover the shortfall. Choose another source.',
+        not_found: m.budget_plan_not_found,
+        invalid_endpoint: m.budget_invalid_endpoint,
+        invalid_amount: m.budget_invalid_move_amount,
+        nothing_to_cover: m.budget_nothing_to_cover,
+        source_empty: m.budget_source_empty,
       }
       setResponseStatus(result.status === 'not_found' ? 404 : 400)
-      throw new Error(errors[result.status])
+      throw new Error(errors[result.status]())
     })
   })
 

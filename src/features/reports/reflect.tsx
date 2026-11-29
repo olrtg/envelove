@@ -38,14 +38,17 @@ import {
   getSpendingRows,
 } from './reports.functions'
 import type { getReportWorkspace } from './reports.functions'
+import { m } from '#/paraglide/messages'
 
 function MultiFilter({
-  label,
+  allLabel,
+  countLabel,
   options,
   excluded,
   setExcluded,
 }: {
-  label: string
+  allLabel: string
+  countLabel: (count: number) => string
   options: Array<{ id: string; name: string }>
   excluded: Array<string>
   setExcluded: (ids: Array<string>) => void
@@ -54,7 +57,9 @@ function MultiFilter({
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm">
-          {excluded.length ? options.length - excluded.length : 'All'} {label}
+          {excluded.length
+            ? countLabel(options.length - excluded.length)
+            : allLabel}
           <ChevronDown />
         </Button>
       </PopoverTrigger>
@@ -66,7 +71,7 @@ function MultiFilter({
             setExcluded(excluded.length ? [] : options.map((o) => o.id))
           }
         >
-          {excluded.length ? 'Select all' : 'Deselect all'}
+          {excluded.length ? m.reports_select_all() : m.reports_deselect_all()}
         </Button>
         {options.map((o) => (
           <label key={o.id} className="flex items-center gap-2 px-2 py-1">
@@ -99,8 +104,8 @@ export function Reflect({
   // results local to this report rather than dehydrating the query cache.
   const [client] = useState(() => new QueryClient())
   const current = monthOfDate(today)
-  const [report, setReport] = useState('Spending Breakdown'),
-    spending = report === 'Spending Breakdown'
+  const [report, setReport] = useState<'spending' | 'netWorth'>('spending'),
+    spending = report === 'spending'
   const [preset, setPreset] = useState('6'),
     [customFrom, setFrom] = useState(addMonths(current, -5)),
     [customTo, setTo] = useState(current)
@@ -168,14 +173,21 @@ export function Reflect({
   return (
     <main className="min-w-0 flex-1">
       <header className="border-b px-4 py-4 md:pl-14 md:pr-24">
-        <h1 className="font-heading text-xl font-semibold">Reflect</h1>
+        <h1 className="font-heading text-xl font-semibold">
+          {m.reports_title()}
+        </h1>
       </header>
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 md:px-8">
         <nav
-          aria-label="Reports"
+          aria-label={m.reports_nav_label()}
           className="flex gap-1 self-start rounded-lg bg-muted p-1"
         >
-          {['Spending Breakdown', 'Net Worth'].map((r) => (
+          {(
+            [
+              ['spending', m.reports_spending_breakdown()],
+              ['netWorth', m.reports_net_worth_report()],
+            ] as const
+          ).map(([r, label]) => (
             <Button
               key={r}
               size="sm"
@@ -183,24 +195,26 @@ export function Reflect({
               aria-pressed={r === report}
               onClick={() => setReport(r)}
             >
-              {r}
+              {label}
             </Button>
           ))}
         </nav>
         <div>
           <h2 className="font-heading text-3xl font-semibold tracking-tight">
-            {report}
+            {spending
+              ? m.reports_spending_breakdown()
+              : m.reports_net_worth_report()}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {spending
-              ? 'See where your money went and which transactions made up each share.'
-              : 'Follow the value of your accounts after subtracting what you owe.'}
+              ? m.reports_spending_description()
+              : m.reports_net_worth_description()}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={preset} onValueChange={setPreset}>
             <SelectTrigger
-              aria-label="Date range"
+              aria-label={m.reports_date_range()}
               size="sm"
               className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
@@ -209,14 +223,14 @@ export function Reflect({
             <SelectContent position="popper" align="start">
               <SelectGroup>
                 {[
-                  ['1', 'This month'],
-                  ['3', 'Last 3 months'],
-                  ['6', 'Last 6 months'],
-                  ['12', 'Last 12 months'],
-                  ['ytd', 'Year to date'],
-                  ['lastYear', 'Last year'],
-                  ['all', 'All dates'],
-                  ['custom', 'Custom dates'],
+                  ['1', m.reports_range_this_month()],
+                  ['3', m.reports_range_last_months({ count: 3 })],
+                  ['6', m.reports_range_last_months({ count: 6 })],
+                  ['12', m.reports_range_last_months({ count: 12 })],
+                  ['ytd', m.reports_range_year_to_date()],
+                  ['lastYear', m.reports_range_last_year()],
+                  ['all', m.reports_range_all()],
+                  ['custom', m.reports_range_custom()],
                 ].map(([v, l]) => (
                   <SelectItem key={v} value={v}>
                     {l}
@@ -227,25 +241,27 @@ export function Reflect({
           </Select>
           {preset === 'custom' && (
             <>
-              {[
-                ['From', customFrom],
-                ['Through', customTo],
-              ].map(([label, value]) => (
-                <label key={label} className="text-sm">
+              {(
+                [
+                  ['from', m.reports_from(), customFrom],
+                  ['through', m.reports_through(), customTo],
+                ] as const
+              ).map(([field, label, value]) => (
+                <label key={field} className="text-sm">
                   {label}{' '}
                   <input
                     type="month"
                     max={current}
                     value={value}
                     onChange={(e) => {
-                      const m = parsePlanMonth(e.target.value)
-                      if (!m || m > current || m < '1900-01') return
-                      if (label === 'From') {
-                        setFrom(m)
-                        if (m > customTo) setTo(m)
+                      const month = parsePlanMonth(e.target.value)
+                      if (!month || month > current || month < '1900-01') return
+                      if (field === 'from') {
+                        setFrom(month)
+                        if (month > customTo) setTo(month)
                       } else {
-                        setTo(m)
-                        if (m < customFrom) setFrom(m)
+                        setTo(month)
+                        if (month < customFrom) setFrom(month)
                       }
                     }}
                   />
@@ -254,14 +270,16 @@ export function Reflect({
             </>
           )}
           <MultiFilter
-            label="accounts"
+            allLabel={m.reports_all_accounts()}
+            countLabel={(count) => m.reports_account_count({ count })}
             options={accounts}
             excluded={excludedAccounts}
             setExcluded={setAccounts}
           />
           {spending && (
             <MultiFilter
-              label="categories"
+              allLabel={m.reports_all_categories()}
+              countLabel={(count) => m.reports_category_count({ count })}
               options={categories}
               excluded={excludedCategories}
               setExcluded={setCategories}
@@ -270,10 +288,10 @@ export function Reflect({
         </div>
         {!(spending && initial) && !active.data ? (
           <p role="status">
-            {active.isError ? 'Could not load report.' : 'Loading report…'}{' '}
+            {active.isError ? m.reports_load_failed() : m.reports_loading()}{' '}
             {active.isError && (
               <Button variant="link" onClick={() => active.refetch()}>
-                Retry
+                {m.reports_retry()}
               </Button>
             )}
           </p>
@@ -290,7 +308,7 @@ export function Reflect({
               ) : (
                 <div>
                   <p className="text-sm text-muted-foreground">
-                    Total spending
+                    {m.reports_total_spending()}
                   </p>
                   <p className="font-heading text-2xl font-semibold">
                     {money(0)}
@@ -301,33 +319,42 @@ export function Reflect({
             <section className="rounded-xl border p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-heading text-lg font-semibold">
-                  Spending by {byGroup ? 'group' : 'category'}
+                  {byGroup
+                    ? m.reports_spending_by_group()
+                    : m.reports_spending_by_category()}
                 </h3>
                 <Select
                   value={byGroup ? 'groups' : 'categories'}
                   onValueChange={(value) => setByGroup(value === 'groups')}
                 >
-                  <SelectTrigger aria-label="Group spending by" size="sm">
+                  <SelectTrigger
+                    aria-label={m.reports_group_by_label()}
+                    size="sm"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper" align="end">
                     <SelectGroup>
-                      <SelectItem value="categories">Categories</SelectItem>
-                      <SelectItem value="groups">Groups</SelectItem>
+                      <SelectItem value="categories">
+                        {m.reports_group_by_categories()}
+                      </SelectItem>
+                      <SelectItem value="groups">
+                        {m.reports_group_by_groups()}
+                      </SelectItem>
                     </SelectGroup>
                   </SelectContent>
                 </Select>
               </div>
               {!buckets.length && (
                 <p className="py-6 text-sm text-muted-foreground">
-                  No spending matches these filters.
+                  {m.reports_no_spending()}
                 </p>
               )}
               {buckets.map((b, i) => (
                 <div key={b.id}>
                   {b.value < 0 && (i === 0 || buckets[i - 1].value >= 0) ? (
                     <h4 className="my-3 text-sm font-semibold">
-                      Positive inflows
+                      {m.reports_positive_inflows()}
                     </h4>
                   ) : null}
                   <button
@@ -365,7 +392,7 @@ export function Reflect({
         ) : (
           <section className="rounded-xl border p-4 md:p-6">
             <p className="text-sm text-muted-foreground">
-              Net worth · {formatPlanMonth(to)}
+              {m.reports_net_worth_in_month({ month: formatPlanMonth(to) })}
             </p>
             <p className="my-1 font-heading text-3xl font-semibold">
               {money(balances.at(-1)?.net ?? 0)}
@@ -377,10 +404,17 @@ export function Reflect({
             </div>
             <div className="mt-5 overflow-x-auto">
               <table className="w-full text-right text-xs tabular-nums sm:text-sm">
-                <caption className="sr-only">Month-end balances</caption>
+                <caption className="sr-only">
+                  {m.reports_month_end_balances()}
+                </caption>
                 <thead>
                   <tr>
-                    {['Month', 'Assets', 'Debts', 'Net worth'].map((h) => (
+                    {[
+                      m.reports_column_month(),
+                      m.reports_assets(),
+                      m.reports_debts(),
+                      m.reports_net_worth(),
+                    ].map((h) => (
                       <th
                         key={h}
                         className="px-0.5 py-2 first:text-left sm:px-2"
@@ -422,17 +456,20 @@ export function Reflect({
           <DialogHeader>
             <DialogTitle>{selected?.name}</DialogTitle>
             <DialogDescription>
-              {range} · {selected?.count} transactions
+              {m.reports_detail_description({
+                range,
+                count: selected?.count ?? 0,
+              })}
             </DialogDescription>
           </DialogHeader>
           {!rows.data && (
             <p role="status">
               {rows.isError
-                ? 'Could not load transactions.'
-                : 'Loading transactions…'}{' '}
+                ? m.reports_transactions_load_failed()
+                : m.reports_transactions_loading()}{' '}
               {rows.isError && (
                 <Button variant="link" onClick={() => rows.refetch()}>
-                  Retry
+                  {m.reports_retry()}
                 </Button>
               )}
             </p>
@@ -445,7 +482,7 @@ export function Reflect({
               >
                 <div>
                   <div className="font-medium">
-                    {r.payeeName || r.memo || 'Transaction'}
+                    {r.payeeName || r.memo || m.reports_transaction_fallback()}
                   </div>
                   <span className="text-xs text-muted-foreground">
                     {r.date} ·{' '}

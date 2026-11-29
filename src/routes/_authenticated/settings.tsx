@@ -17,6 +17,21 @@ import {
   disconnectOpenRouter,
   getAccountConnection,
 } from '#/features/chat/chat.functions'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#/components/ui/select'
+import { saveAccountLocale } from '#/lib/locale.functions'
+import { m } from '#/paraglide/messages'
+import { getLocale, locales, setLocale } from '#/paraglide/runtime'
+import type { Locale } from '#/paraglide/runtime'
+
+// Each language is named in itself so anyone can find their own.
+const localeNames: Record<Locale, string> = { en: 'English', es: 'Español' }
 
 export const Route = createFileRoute('/_authenticated/settings')({
   validateSearch: (search): { fromChat?: string; connection?: 'failed' } => ({
@@ -37,9 +52,7 @@ function AccountSettings() {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(
-    connection === 'failed'
-      ? 'Connection did not finish. Please try again.'
-      : '',
+    connection === 'failed' ? m.settings_connection_failed() : '',
   )
   async function update() {
     setBusy(true)
@@ -53,9 +66,7 @@ function AccountSettings() {
           await connectOpenRouter({ data: { planId: fromChat } }),
         )
     } catch {
-      setError(
-        'Could not update your connection. Check the server setup and try again.',
-      )
+      setError(m.settings_update_failed())
     } finally {
       setBusy(false)
     }
@@ -65,9 +76,10 @@ function AccountSettings() {
       <header className="flex flex-col gap-1 border-b pb-5">
         <p className="text-sm text-muted-foreground">{user.email}</p>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
-          Account settings
+          {m.settings_title()}
         </h1>
       </header>
+      <LanguageSection />
       <section
         aria-labelledby="connections-title"
         className="flex flex-col gap-4"
@@ -77,11 +89,10 @@ function AccountSettings() {
             id="connections-title"
             className="font-heading text-xl font-semibold"
           >
-            AI connections
+            {m.settings_ai_title()}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Used across all your Plans. Other people on this server manage their
-            own connections.
+            {m.settings_ai_description()}
           </p>
         </div>
         <Card>
@@ -93,45 +104,46 @@ function AccountSettings() {
               </span>
             </CardTitle>
             <CardDescription>
-              Pay for budget chat with your OpenRouter credits.
+              {m.settings_openrouter_description()}
             </CardDescription>
             <CardAction>
               <Badge variant="secondary">
-                {connected ? 'Connected' : 'Not connected'}
+                {connected
+                  ? m.settings_connected()
+                  : m.settings_not_connected()}
               </Badge>
             </CardAction>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
             {connected ? (
               <>
-                Disconnecting removes Envelove’s key for all your Plans. To
-                revoke it at the provider, visit{' '}
+                {m.settings_disconnect_note_before()}{' '}
                 <a
                   href="https://openrouter.ai/settings/keys"
                   target="_blank"
                   rel="noreferrer"
                   className="underline"
                 >
-                  OpenRouter key settings
+                  {m.settings_openrouter_key_settings()}
                 </a>
                 .
               </>
             ) : (
-              'Authorize Envelove on OpenRouter. Your self-hosted server stores the issued key encrypted; you don’t need to paste a key here.'
+              m.settings_authorize_note()
             )}
           </CardContent>
           <CardFooter className="flex flex-wrap justify-between gap-3">
             <p className="text-xs text-muted-foreground">
               {preview
-                ? 'Real connections are disabled in the auto-sign-in preview.'
-                : 'Only sending a chat question shares budget data.'}
+                ? m.settings_preview_disabled()
+                : m.settings_shares_data()}
             </p>
             <Button
               disabled={busy || preview}
               variant={connected ? 'outline' : 'default'}
               onClick={() => void update()}
             >
-              {connected ? 'Disconnect OpenRouter' : 'Connect OpenRouter'}
+              {connected ? m.settings_disconnect() : m.settings_connect()}
               {!connected && <ArrowUpRight data-icon="inline-end" />}
             </Button>
           </CardFooter>
@@ -150,9 +162,66 @@ function AccountSettings() {
           className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          Back to budget chat
+          {m.settings_back_to_chat()}
         </Link>
       )}
     </main>
+  )
+}
+
+function LanguageSection() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function change(value: string) {
+    const locale = locales.find((item) => item === value)
+    if (!locale || locale === getLocale()) return
+    setBusy(true)
+    setError('')
+    try {
+      await saveAccountLocale({ data: { locale } })
+      // Reloads the page so the server renders it in the new language.
+      void setLocale(locale)
+    } catch {
+      setError(m.settings_language_failed())
+      setBusy(false)
+    }
+  }
+  return (
+    <section aria-labelledby="language-title" className="flex flex-col gap-4">
+      <div>
+        <h2 id="language-title" className="font-heading text-xl font-semibold">
+          {m.settings_language_title()}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {m.settings_language_description()}
+        </p>
+      </div>
+      <Select
+        value={getLocale()}
+        disabled={busy}
+        onValueChange={(value) => void change(value)}
+      >
+        <SelectTrigger
+          aria-label={m.settings_language_label()}
+          className="w-48"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper" align="start">
+          <SelectGroup>
+            {locales.map((locale) => (
+              <SelectItem key={locale} value={locale} lang={locale}>
+                {localeNames[locale]}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </section>
   )
 }

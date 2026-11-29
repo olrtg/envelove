@@ -31,22 +31,25 @@ import { countryCodes, getCountryProfile } from '#/lib/country-profiles'
 import type { CountryCode } from '#/lib/country-profiles'
 import { importYnab } from './ynab.functions'
 import { prepareYnabSnapshot } from './ynab-snapshot'
-import { maxSnapshotBytes, uploadTooLarge } from './ynab-limits'
+import { maxSnapshotBytes, UploadTooLargeError } from './ynab-limits'
 import { readYnabExport } from './ynab-export'
 import type { NativeExport } from './ynab-export'
 import { ExportOptions } from './ynab-export-options'
+import { m } from '#/paraglide/messages'
+import { getLocale } from '#/paraglide/runtime'
 
-const numbers = {
-  accounts: 'Accounts',
-  payees: 'Payees',
-  categories: 'Categories',
-  transactions: 'Register entries',
-  transfers: 'Linked transfers',
-  assignments: 'Monthly assignments',
-  targets: 'Targets',
-} as const
-const regionNames = new Intl.DisplayNames('en', { type: 'region' })
+const numbers = () =>
+  ({
+    accounts: m.importing_count_accounts(),
+    payees: m.importing_count_payees(),
+    categories: m.importing_count_categories(),
+    transactions: m.importing_count_transactions(),
+    transfers: m.importing_count_transfers(),
+    assignments: m.importing_count_assignments(),
+    targets: m.importing_count_targets(),
+  }) as const
 export default function YnabDialog({ onClose }: { onClose: () => void }) {
+  const regionNames = new Intl.DisplayNames(getLocale(), { type: 'region' })
   const hidden = useAmountsHidden()
   const router = useRouter(),
     save = useServerFn(importYnab)
@@ -58,6 +61,7 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
     [error, setError] = useState(''),
     [country, setCountry] = useState<CountryCode | ''>('')
   const summary = selection?.summary
+  const labels = numbers()
   const [native, setNative] = useState<NativeExport | null>(null)
   const countries = summary
     ? countryCodes.filter((c) =>
@@ -72,19 +76,19 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
     if (!file) return
     setBusy(true)
     try {
-      if (file.size > maxSnapshotBytes) throw new Error(uploadTooLarge)
+      if (file.size > maxSnapshotBytes) throw new UploadTooLargeError()
       if (file.name.toLowerCase().endsWith('.zip'))
         setNative(readYnabExport(new Uint8Array(await file.arrayBuffer())))
       else showPreview(await file.text(), file)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not read this snapshot.')
+      setError(e instanceof Error ? e.message : m.importing_read_failed())
     } finally {
       setBusy(false)
     }
   }
   function showPreview(content: string, file: File) {
     if (file.size > maxSnapshotBytes)
-      throw new Error('The converted plan exceeds the 32 MB import limit.')
+      throw new Error(m.importing_converted_too_large())
     const { summary: result } = prepareYnabSnapshot(content)
     const candidates = countryCodes.filter((c) =>
       getCountryProfile(c).currencies.includes(result.currency),
@@ -105,11 +109,11 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
         data,
         fetch: async (input, init) => {
           const response = await fetch(input, init)
-          if (response.status === 413) throw new Error(uploadTooLarge)
+          if (response.status === 413) throw new UploadTooLargeError()
           return response
         },
       })
-      toast.success('Plan imported from YNAB')
+      toast.success(m.importing_success())
       await router.navigate({
         to: '/plans/$planId',
         params: { planId },
@@ -117,9 +121,9 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
       })
     } catch (cause) {
       setError(
-        cause instanceof Error && cause.message === uploadTooLarge
-          ? uploadTooLarge
-          : 'Could not finish the import. Check your plan list before trying again.',
+        cause instanceof UploadTooLargeError
+          ? cause.message
+          : m.importing_commit_failed(),
       )
       setBusy(false)
     }
@@ -133,74 +137,68 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
     >
       <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Import from YNAB</DialogTitle>
-          <DialogDescription>
-            Create a new plan. Your existing plans stay unchanged.
-          </DialogDescription>
+          <DialogTitle>{m.importing_title()}</DialogTitle>
+          <DialogDescription>{m.importing_description()}</DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
           <details hidden={!!summary} className="rounded-lg border p-3">
             <summary className="cursor-pointer font-medium">
-              Full plan JSON · Recommended
+              {m.importing_json_summary()}
             </summary>
             <p className="mt-2 text-muted-foreground">
-              Preserves account types, currency, linked transfers and compatible
-              targets. Download the full plan using YNAB’s own site; never enter
-              a token here.
+              {m.importing_json_intro()}
             </p>
             <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5 text-muted-foreground">
               <li>
-                Create a personal token in{' '}
+                {m.importing_step_token_before()}{' '}
                 <a
                   className="underline"
                   href="https://app.ynab.com/settings/developer"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  YNAB Developer Settings
+                  {m.importing_step_token_link()}
                 </a>
-                . Use it only on YNAB’s website.
+                {m.importing_step_token_after()}
               </li>
               <li>
-                Open{' '}
+                {m.importing_step_plans_before()}{' '}
                 <a
                   className="underline"
                   href="https://api.ynab.com/v1#tag/plans/GET/plans"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Get all plans
+                  {m.importing_step_plans_link()}
                 </a>
-                , authorize with your token and copy the plan ID.
+                {m.importing_step_plans_after()}
               </li>
               <li>
-                Run{' '}
+                {m.importing_step_plan_before()}{' '}
                 <a
                   className="underline"
                   href="https://api.ynab.com/v1#tag/plans/GET/plans/%7Bplan_id%7D"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Get a plan
+                  {m.importing_step_plan_link()}
                 </a>{' '}
-                with that ID. Leave the server knowledge field empty and
-                download the response. You can now revoke the token.
+                {m.importing_step_plan_after()}
               </li>
             </ol>
           </details>
           <details hidden={!!summary} className="rounded-lg border p-3">
             <summary className="cursor-pointer font-medium">
-              Export Plan ZIP · No token needed
+              {m.importing_zip_summary()}
             </summary>
             <p className="mt-2 text-muted-foreground">
-              In YNAB on the web, open the plan menu and choose Export Plan.
-              Upload the ZIP without extracting it. It includes monthly
-              assignments and register history, but no targets or account
-              settings.
+              {m.importing_zip_intro()}
             </p>
           </details>
           <Field>
-            <FieldLabel htmlFor="ynab-file">YNAB export file</FieldLabel>
+            <FieldLabel htmlFor="ynab-file">
+              {m.importing_file_label()}
+            </FieldLabel>
             <Input
               type="file"
               id="ynab-file"
@@ -209,8 +207,7 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
               onChange={(e) => void preview(e.target.files?.[0])}
             />
             <FieldDescription>
-              Full plan JSON or Export Plan ZIP, up to 32 MB. The preview stays
-              in your browser.
+              {m.importing_file_description()}
             </FieldDescription>
           </Field>
           {native && (
@@ -235,12 +232,10 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
                   {summary.name} · {summary.currency}
                 </h3>
                 <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-                  {(Object.keys(numbers) as (keyof typeof numbers)[]).map(
+                  {(Object.keys(labels) as (keyof typeof labels)[]).map(
                     (key) => (
                       <div className="flex justify-between gap-1" key={key}>
-                        <dt className="text-muted-foreground">
-                          {numbers[key]}
-                        </dt>
+                        <dt className="text-muted-foreground">{labels[key]}</dt>
                         <dd>{summary[key]}</dd>
                       </div>
                     ),
@@ -249,7 +244,7 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
               </section>
               <Field>
                 <FieldLabel htmlFor="ynab-country">
-                  Country or territory
+                  {m.plans_country_label()}
                 </FieldLabel>
                 <Select
                   value={country}
@@ -257,7 +252,9 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
                   disabled={busy}
                 >
                   <SelectTrigger id="ynab-country" className="w-full">
-                    <SelectValue placeholder="Choose a country for number formatting" />
+                    <SelectValue
+                      placeholder={m.importing_country_placeholder()}
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -270,29 +267,17 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
                   </SelectContent>
                 </Select>
                 <FieldDescription>
-                  All amounts stay in {summary.currency}. No conversion is
-                  applied.
+                  {m.importing_no_conversion({ currency: summary.currency })}
                 </FieldDescription>
               </Field>
               <div>
-                <h3 className="font-medium">What changes</h3>
+                <h3 className="font-medium">{m.importing_what_changes()}</h3>
                 <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
-                  <li>
-                    Bank connections, flags, notes outside the register, loan
-                    settings, approval status and payee rules are not imported.
-                  </li>
+                  <li>{m.importing_not_imported()}</li>
                   {summary.warnings.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
-                  {native && (
-                    <li>
-                      ZIP only: balances are calculated from register rows.
-                      Split lines stay separate; only unique mirrored transfers
-                      are linked. Targets, unused payees, accounts absent from
-                      both files, closed status and recurring schedules are not
-                      restored.
-                    </li>
-                  )}
+                  {native && <li>{m.importing_zip_only_note()}</li>}
                 </ul>
                 {native && (
                   <Button
@@ -304,7 +289,7 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
                       setError('')
                     }}
                   >
-                    Change ZIP settings
+                    {m.importing_change_zip_settings()}
                   </Button>
                 )}
               </div>
@@ -312,21 +297,19 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
           )}
           {error && (
             <FieldError>
-              {hidden
-                ? 'Import failed. Show amounts to see the details.'
-                : error}
+              {hidden ? m.importing_failed_hidden() : error}
             </FieldError>
           )}
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {m.common_cancel()}
           </Button>
           <Button
             disabled={!selection || !country || busy}
             onClick={() => void commit()}
           >
-            {busy ? 'Working…' : 'Import as new plan'}
+            {busy ? m.importing_working() : m.importing_submit()}
           </Button>
         </DialogFooter>
       </DialogContent>

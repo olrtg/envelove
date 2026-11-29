@@ -25,6 +25,7 @@ import {
   planMonthParts,
 } from './plan-month'
 import type { PlanMonth, PlanMonthBounds } from './plan-month'
+import { m } from '#/paraglide/messages'
 
 const longMonth = { month: 'long', year: 'numeric' } as const
 
@@ -46,7 +47,7 @@ export function PlanMonthHeader({
       <MonthLink
         className="rounded-full"
         disabled={!isPlanMonthInBounds(addMonths(month, -1), bounds)}
-        label="Previous month"
+        label={m.plans_previous_month()}
         month={addMonths(month, -1)}
         planId={planId}
         size="icon-sm"
@@ -63,8 +64,8 @@ export function PlanMonthHeader({
       <MonthLink
         className="rounded-full"
         disabled={!isPlanMonthInBounds(addMonths(month, 1), bounds)}
-        disabledReason="Before you can move to next month, you need to assign money this month."
-        label="Next month"
+        disabledReason={m.plans_next_month_disabled()}
+        label={m.plans_next_month()}
         month={addMonths(month, 1)}
         planId={planId}
         size="icon-sm"
@@ -75,13 +76,13 @@ export function PlanMonthHeader({
       {month !== currentMonth && (
         <MonthLink
           className="ml-2"
-          label="Go to the current month"
+          label={m.plans_current_month()}
           month={currentMonth}
           planId={planId}
           size="sm"
           variant="secondary"
         >
-          Today
+          {m.plans_today()}
         </MonthLink>
       )}
     </div>
@@ -115,7 +116,9 @@ function MonthPicker({
     >
       <PopoverTrigger asChild>
         <Button
-          aria-label={`Choose month, ${formatPlanMonth(month, longMonth)} selected`}
+          aria-label={m.plans_choose_month({
+            month: formatPlanMonth(month, longMonth),
+          })}
           className="h-auto px-2 py-1 font-heading text-2xl font-semibold"
           type="button"
           variant="ghost"
@@ -127,7 +130,7 @@ function MonthPicker({
       <PopoverContent align="start" className="w-64">
         <div className="flex items-center justify-between">
           <Button
-            aria-label="Previous year"
+            aria-label={m.plans_previous_year()}
             onClick={() => setYear(year - 1)}
             size="icon-sm"
             type="button"
@@ -137,7 +140,7 @@ function MonthPicker({
           </Button>
           <span className="font-medium tabular-nums">{year}</span>
           <Button
-            aria-label="Next year"
+            aria-label={m.plans_next_year()}
             onClick={() => setYear(year + 1)}
             size="icon-sm"
             type="button"

@@ -9,6 +9,7 @@ import {
   lastDayOfMonth,
 } from '#/features/plans/plan-month'
 import type { PlanMonth } from '#/features/plans/plan-month'
+import { m } from '#/paraglide/messages'
 
 type Range = {
   planId: string
@@ -53,7 +54,7 @@ export function reportOptions(planId: string, ownerId: string) {
       categories.createdAt,
     )
     .all()
-  cats.push({ id: 'uncategorized', name: 'Uncategorized' })
+  cats.push({ id: 'uncategorized', name: m.reports_uncategorized() })
   const first = db.get<{ date: string | null }>(
     sql`select min(t.date) as date from accounts a join transactions t on t.account_id=a.id where a.plan_id=${planId}`,
   ).date
@@ -123,7 +124,7 @@ export function spendingTotals(ownerId: string, r: Spending) {
   return db
     .all<{ id: string; name: string; value: number; count: number }>(
       sql`
-    select ${bucket(r.byGroup)} as id, coalesce(${r.byGroup ? sql`g.name` : sql`c.name`},'Uncategorized') as name, -sum(t.amount) as value, count(*) as count
+    select ${bucket(r.byGroup)} as id, coalesce(${r.byGroup ? sql`g.name` : sql`c.name`},${m.reports_uncategorized()}) as name, -sum(t.amount) as value, count(*) as count
     ${spendingSource(ownerId, r)} group by ${bucket(r.byGroup)}`,
     )
     .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))

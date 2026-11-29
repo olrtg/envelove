@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { planMonthSchema } from '#/features/plans/plan-month'
 import { transactionDateSchema } from '#/features/transactions/transaction.schemas'
+import { m } from '#/paraglide/messages'
 import { targetSchema } from './category-target'
 
 export const changeTargetSchema = z.object({
@@ -21,8 +22,8 @@ export type TargetChange = z.infer<typeof changeTargetSchema>['change']
 export const categoryNameSchema = z
   .string()
   .trim()
-  .min(1, 'Enter a name.')
-  .max(80, 'Use 80 characters or fewer.')
+  .min(1, { error: () => m.categories_name_required() })
+  .max(80, { error: () => m.categories_name_too_long() })
 
 export const categoryPlanIdSchema = z.object({
   planId: z.string().min(1),

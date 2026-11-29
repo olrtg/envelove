@@ -15,10 +15,21 @@ import {
   useDeviceAmountPrivacy,
 } from '#/hooks/use-amount-privacy'
 
+import { defineCustomClientStrategy, getLocale } from '#/paraglide/runtime'
+
 import type { QueryClient } from '@tanstack/react-query'
 
 interface MyRouterContext {
   queryClient: QueryClient
+}
+
+// The browser uses the language the server rendered, so hydration never
+// switches languages.
+if (typeof document !== 'undefined') {
+  defineCustomClientStrategy('custom-document', {
+    getLocale: () => document.documentElement.lang || undefined,
+    setLocale: () => {},
+  })
 }
 
 const systemThemeScript = `(function(){var m=window.matchMedia('(prefers-color-scheme: dark)');var a=function(){var d=m.matches;var r=document.documentElement;r.classList.toggle('dark',d);r.classList.toggle('light',!d);r.style.colorScheme=d?'dark':'light'};a();m.addEventListener('change',a)})();`
@@ -50,7 +61,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 function RootDocument({ children }: { children: React.ReactNode }) {
   const hidden = useDeviceAmountPrivacy()
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={getLocale()} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

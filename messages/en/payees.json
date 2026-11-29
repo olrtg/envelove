@@ -1,0 +1,97 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "payees_name_required": "Enter a Payee name.",
+  "payees_name_too_long": "Use 100 characters or fewer for the Payee.",
+  "payees_plan_not_found": "Plan not found",
+  "payees_duplicate": "A Payee with this name already exists",
+  "payees_payee_or_plan_not_found": "Payee or Plan not found",
+  "payees_invalid_destination": "Select another Payee from this Plan",
+  "payees_not_found": "Payee not found",
+  "payees_combine_invalid": "Select at least two current Payees from this Plan.",
+  "payees_refresh_failed": "The change was saved. Reload to refresh Payees.",
+  "payees_combined": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Combined {count} Payee into {name}.",
+        "countPlural=other": "Combined {count} Payees into {name}."
+      }
+    }
+  ],
+  "payees_combine_failed": "Could not combine these Payees.",
+  "payees_check_name": "Check the name.",
+  "payees_create_failed": "Could not create this Payee.",
+  "payees_rename_failed": "Could not rename this Payee.",
+  "payees_delete_failed": "Could not delete this Payee.",
+  "payees_title": "Payees",
+  "payees_description": "Reuse, rename, and consolidate counterparties across this Plan.",
+  "payees_add": "Add Payee",
+  "payees_search": "Search Payees",
+  "payees_ordinary_title": "Ordinary Payees",
+  "payees_transfer_note": "Transfer Payees are managed through their Accounts.",
+  "payees_empty_title": "No Payees yet",
+  "payees_empty_description": "Add a Payee here or create one while entering a Transaction.",
+  "payees_no_matches_title": "No matching Payees",
+  "payees_no_matches_description": "Try another search or add a new Payee.",
+  "payees_select_all_visible": "Select all visible Payees",
+  "payees_column_name": "Name",
+  "payees_column_transactions": "Transactions",
+  "payees_column_actions": "Actions",
+  "payees_select_payee": "Select {name}",
+  "payees_rename_payee": "Rename {name}",
+  "payees_delete_payee": "Delete {name}",
+  "payees_selected": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Payee selected",
+        "countPlural=other": "{count} Payees selected"
+      }
+    }
+  ],
+  "payees_combine_label": "Combine and Rename",
+  "payees_combine_placeholder": "Choose or type a Payee name",
+  "payees_combine_keep": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Keep one Payee for {count} transaction.",
+        "countPlural=other": "Keep one Payee for {count} transactions."
+      }
+    }
+  ],
+  "payees_select_another": "Select another Payee to combine.",
+  "payees_clear_selection": "Clear selection",
+  "payees_combine": "Combine",
+  "payees_add_description": "Create a reusable counterparty for this Plan.",
+  "payees_name_label": "Name",
+  "payees_creating": "Creating…",
+  "payees_create": "Create Payee",
+  "payees_rename_title": "Rename Payee",
+  "payees_rename_description": "The new name appears on every historical Transaction.",
+  "payees_save_changes": "Save changes",
+  "payees_delete_title": "Delete {name}?",
+  "payees_delete_unused": "This Payee is not used by any Transactions. This action cannot be undone.",
+  "payees_delete_used": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Transaction uses this Payee. Choose where it should move before deleting the Payee.",
+        "countPlural=other": "{count} Transactions use this Payee. Choose where those Transactions should move before deleting it."
+      }
+    }
+  ],
+  "payees_reassign_to": "Reassign Transactions to",
+  "payees_choose_destination": "Choose a destination",
+  "payees_no_payee": "No Payee",
+  "payees_deleting": "Deleting…",
+  "payees_delete": "Delete Payee"
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "history_group_label": "Plan history",
+  "history_retry_save": "Retry save",
+  "history_undid": "Undid: {description}.",
+  "history_redid": "Redid: {description}.",
+  "history_undid_hidden": "Undid last change.",
+  "history_redid_hidden": "Redid last change.",
+  "history_undo_failed": "Couldn't undo: {error}",
+  "history_redo_failed": "Couldn't redo: {error}",
+  "history_view_refresh_failed": "The change was saved. Reload to refresh the view.",
+  "history_save_preparation_failed": "Nothing was sent. Open Envelove over HTTPS or use a browser that supports secure random IDs.",
+  "history_save_in_progress": "Another saved action is in progress",
+  "history_save_unknown": "The save result is unknown. Use Retry before making another saved change.",
+  "history_retry_first": "Retry the interrupted save first",
+  "history_plan_not_found": "Plan not found",
+  "history_record_not_found": "Record not found",
+  "history_invalid_retry": "Invalid retry",
+  "history_entry_unavailable": "History entry is unavailable",
+  "history_conflict": "The affected data or its relationships changed in another session. Nothing was reversed.",
+  "history_description_names": "{label}: {names}",
+  "history_description_assignment": "{description} ({before} → {after} in {month})",
+  "history_set_category_assigned": "changed assignment",
+  "history_change_target": "changed Category target",
+  "history_fund_target": "assigned to target",
+  "history_move_money": "moved money",
+  "history_create_account": "created Account",
+  "history_update_account": "updated Account",
+  "history_create_category_group": "created Category Group",
+  "history_update_category_group_name": "renamed Category Group",
+  "history_create_category": "created Category",
+  "history_update_category_name": "renamed Category",
+  "history_update_category_hidden": "changed Category visibility",
+  "history_reorder_category_groups": "reordered Category Groups",
+  "history_move_category": "moved Category",
+  "history_delete_category": "deleted Category",
+  "history_delete_category_group": "deleted Category Group",
+  "history_create_payee": "created Payee",
+  "history_rename_payee": "renamed Payee",
+  "history_delete_payee": "deleted Payee",
+  "history_update_plan_settings": "updated Plan settings",
+  "history_reconcile_account": "reconciled Account",
+  "history_create_transaction": "created Transaction",
+  "history_update_transaction": "updated Transaction",
+  "history_delete_transaction": "deleted Transaction",
+  "history_combine_payees": "combined {count} Payees into {name}",
+  "history_bulk_delete_transactions": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "deleted {count} Transaction",
+        "countPlural=other": "deleted {count} Transactions"
+      }
+    }
+  ],
+  "history_bulk_update_transactions": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "updated {count} Transaction",
+        "countPlural=other": "updated {count} Transactions"
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { getLocalDate } from '#/features/transactions/transaction-money'
+import { getLocale } from '#/paraglide/runtime'
 import { getDateTimeFormat } from '#/lib/intl-formats'
 
 export type PlanMonth = string & { readonly __brand: 'PlanMonth' }
@@ -88,12 +89,13 @@ export function lastDayOfMonth(month: PlanMonth) {
   return `${month}-${String(date.getUTCDate()).padStart(2, '0')}`
 }
 
-// Month labels read like YNAB's "Oct 2026" in every Plan locale.
+// Month labels read like YNAB's "Oct 2026", in the app language rather than
+// the Plan's locale.
 export function formatPlanMonth(
   month: PlanMonth,
   options: Intl.DateTimeFormatOptions = { month: 'short', year: 'numeric' },
 ) {
-  return getDateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(
+  return getDateTimeFormat(getLocale(), { ...options, timeZone: 'UTC' }).format(
     new Date(`${firstDayOfMonth(month)}T00:00:00.000Z`),
   )
 }

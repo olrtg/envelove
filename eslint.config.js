@@ -15,6 +15,11 @@ export default [
     },
   },
   {
-    ignores: ['.output/**', 'eslint.config.js', 'prettier.config.js'],
+    ignores: [
+      '.output/**',
+      'src/paraglide/**',
+      'eslint.config.js',
+      'prettier.config.js',
+    ],
   },
 ]

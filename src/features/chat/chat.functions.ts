@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { requireUser } from '#/lib/auth-session.server'
+import { m } from '#/paraglide/messages'
 import { transactionDateSchema } from '#/features/transactions/transaction.schemas'
 import { beginConnection, disconnect, isConnected } from './openrouter.server'
 import {
@@ -13,6 +14,8 @@ import {
 } from './chat.server'
 
 const plan = z.object({ planId: z.string().min(1).max(256) })
+// Sent instead of a translated message so the chat can tell it apart.
+export const NOT_CONNECTED_ERROR = 'openrouter_not_connected'
 const preview = () => Boolean(import.meta.env.DEV && process.env.SEED_EMAIL)
 export const getChat = createServerFn({ method: 'GET' })
   .validator(plan)
@@ -40,10 +43,7 @@ export const connectOpenRouter = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const { id } = await requireUser()
     if (data.planId) chatPlan(id, data.planId)
-    if (preview())
-      throw new Error(
-        'Real connections are disabled in the auto-sign-in preview.',
-      )
+    if (preview()) throw new Error(m.chat_preview_connections_disabled())
     return beginConnection(id, data.planId)
   })
 export const disconnectOpenRouter = createServerFn({ method: 'POST' }).handler(
@@ -83,9 +83,7 @@ export const askBudget = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const { id } = await requireUser()
-    if (preview())
-      throw new Error(
-        'Real questions are disabled in the auto-sign-in preview.',
-      )
+    if (preview()) throw new Error(m.chat_preview_questions_disabled())
+    if (!isConnected(id)) throw new Error(NOT_CONNECTED_ERROR)
     return answerBudgetQuestion(id, data, getRequest().signal)
   })

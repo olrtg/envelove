@@ -25,6 +25,7 @@ import {
 import { getPayeeNameKey } from '#/features/payees/payee.schemas'
 import type { CurrencyCode } from '#/lib/country-profiles'
 import { createId } from '#/lib/id'
+import { m } from '#/paraglide/messages'
 
 import { accountTypeDetails } from '../accounts/account-types'
 import {
@@ -684,14 +685,14 @@ export function applyBulkTransactionAction(
           row.planId !== planId ||
           (accountId && row.accountId !== accountId)
         )
-          throw new Error('Transaction not found')
+          throw new Error(m.transactions_error_not_found())
         const pair = row.transferId
           ? findOwnedTransferPair(tx, row.transferId, ownerId)
           : null
         if (row.transferId && !pair)
-          throw new Error('Transfer integrity check failed')
+          throw new Error(m.transactions_error_integrity())
         if (row.closed || pair?.some((r) => r.accountClosed))
-          throw new Error('Account is closed')
+          throw new Error(m.transactions_error_account_closed())
         const other = pair?.find((r) => r.id !== id)
         if (
           confirmation !==
@@ -701,9 +702,7 @@ export function applyBulkTransactionAction(
             counterpartReconciled: other?.reconciled ?? false,
           })
         )
-          throw new Error(
-            'The selection changed. Refresh the register and select the transactions again.',
-          )
+          throw new Error(m.transactions_error_selection_changed())
         return { row, other, confirmation }
       })
       const handled = new Set<string>()
@@ -717,7 +716,7 @@ export function applyBulkTransactionAction(
             confirmation,
           })
           if (result.status !== 'ok')
-            throw new Error('Could not delete the selection.')
+            throw new Error(m.transactions_error_bulk_delete())
           if (other) handled.add(other.id)
           continue
         }
@@ -727,12 +726,12 @@ export function applyBulkTransactionAction(
             (action.categoryId &&
               !categoryIsAssignable(tx, action.categoryId, planId)))
         )
-          throw new Error('This category cannot be applied to the selection.')
+          throw new Error(m.transactions_error_bulk_category())
         if (
           action.kind === 'cleared' &&
           (row.reconciled || (row.date > today && action.cleared))
         )
-          throw new Error('Cannot change the cleared status of this selection.')
+          throw new Error(m.transactions_error_bulk_cleared())
         const patch =
           action.kind === 'category'
             ? { categoryId: action.categoryId }
@@ -1319,7 +1318,7 @@ function success(
 
 class TransferIntegrityError extends Error {
   constructor() {
-    super('Transfer integrity check failed')
+    super(m.transactions_error_integrity())
   }
 }
 
@@ -1384,12 +1383,10 @@ export function reconcileOwnedAccount(input: {
         account.closed ||
         accountTypeDetails[account.type].group === 'loans'
       )
-        throw new Error('Account is unavailable for reconciliation.')
+        throw new Error(m.transactions_error_reconcile_unavailable())
       const today = currentDayInZone(input.timeZone)
       if (today !== input.today)
-        throw new Error(
-          'The current day changed. Review the register and try again.',
-        )
+        throw new Error(m.transactions_error_day_changed())
       const eligible = and(
         eq(transactions.accountId, account.id),
         eq(transactions.cleared, true),
@@ -1404,14 +1401,12 @@ export function reconcileOwnedAccount(input: {
         accountType: account.type,
       })
       if (createHash('sha256').update(snapshot).digest('hex') !== input.version)
-        throw new Error(
-          'The register changed. Review the updated balance and try again.',
-        )
+        throw new Error(m.transactions_error_register_changed())
       if (
         !Number.isSafeInteger(input.target) ||
         !amountMatchesCurrency(input.target, account.currencyCode)
       )
-        throw new Error('Review the target balance and adjustment.')
+        throw new Error(m.transactions_error_review_target())
       const difference = Number(
         BigInt(input.target) -
           current.reduce((sum, row) => sum + BigInt(row.amount), 0n),
@@ -1420,7 +1415,7 @@ export function reconcileOwnedAccount(input: {
         !Number.isSafeInteger(difference) ||
         Boolean(difference) !== input.adjust
       )
-        throw new Error('Review the target balance and adjustment.')
+        throw new Error(m.transactions_error_review_target())
       const now = new Date(
         Math.max(Date.now(), (account.lastReconciledAt?.getTime() ?? 0) + 1),
       )
@@ -1448,13 +1443,14 @@ export function reconcileOwnedAccount(input: {
               )
               .get()
         if (!tracking && !category)
-          throw new Error('Ready to Assign is unavailable.')
+          throw new Error(m.transactions_error_ready_to_assign_unavailable())
         const payee = resolveOrdinaryPayee(
           tx,
           { kind: 'create', name: 'Reconciliation Balance Adjustment' },
           account.planId,
         )
-        if (!payee) throw new Error('Adjustment Payee is unavailable.')
+        if (!payee)
+          throw new Error(m.transactions_error_adjustment_payee_unavailable())
         const saved = tx
           .insert(transactions)
           .values({
@@ -1484,16 +1480,14 @@ export function reconcileOwnedAccount(input: {
         .where(and(eligible, eq(transactions.reconciled, false)))
         .run()
       if (marked.changes !== verifiedIds.length)
-        throw new Error(
-          'Could not mark all reviewed entries. Please try again.',
-        )
+        throw new Error(m.transactions_error_mark_reviewed())
       const recorded = tx
         .update(accounts)
         .set({ lastReconciledAt: now })
         .where(eq(accounts.id, account.id))
         .run()
       if (recorded.changes !== 1)
-        throw new Error('Could not record reconciliation. Please try again.')
+        throw new Error(m.transactions_error_record_reconciliation())
       return {
         completedAt: now,
         adjustment,

@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-start/server'
 
 import { requireUser } from '#/lib/auth-session.server'
+import { m } from '#/paraglide/messages'
 
 import {
   bulkTransactionSchema,
@@ -31,6 +32,10 @@ import {
 import { currentDayInZone } from './transaction-money'
 import type { MutationPayload, MutationResult } from './transactions.server'
 
+// Sent as the error message when a save or delete needs confirmation, so the
+// register can recognize it in any language and show its own message.
+export const TRANSACTION_CHANGED_ERROR = 'transaction_changed'
+
 export const getTransactionRegister = createServerFn({ method: 'GET' })
   .validator(
     registerPageSchema
@@ -47,7 +52,7 @@ export const getTransactionRegister = createServerFn({ method: 'GET' })
 
     if (!register) {
       setResponseStatus(404)
-      throw new Error('Account not found')
+      throw new Error(m.transactions_error_account_not_found())
     }
 
     return register
@@ -110,48 +115,46 @@ function unwrapMutation(result: MutationResult): MutationPayload {
 
   if (result.status === 'account_closed') {
     setResponseStatus(409)
-    throw new Error('Account is closed')
+    throw new Error(m.transactions_error_account_closed())
   }
 
   if (result.status === 'invalid_category') {
     setResponseStatus(400)
-    throw new Error('Category is not available for this Transaction')
+    throw new Error(m.transactions_error_invalid_category())
   }
 
   if (result.status === 'invalid_payee') {
     setResponseStatus(400)
-    throw new Error('Payee does not belong to this Plan')
+    throw new Error(m.transactions_error_invalid_payee())
   }
 
   if (result.status === 'invalid_account') {
     setResponseStatus(400)
-    throw new Error('Account does not belong to this Plan')
+    throw new Error(m.transactions_error_invalid_account())
   }
 
   if (result.status === 'invalid_amount') {
     setResponseStatus(400)
-    throw new Error('Amount does not match the Plan currency precision')
+    throw new Error(m.transactions_error_invalid_amount())
   }
 
   if (result.status === 'invalid_cleared') {
     setResponseStatus(400)
-    throw new Error('A future Transfer cannot have a Cleared side')
+    throw new Error(m.transactions_error_invalid_cleared())
   }
 
   if (result.status === 'confirmation_required') {
     setResponseStatus(409)
-    throw new Error(
-      'The Transaction changed. Review it and confirm the proposed change.',
-    )
+    throw new Error(TRANSACTION_CHANGED_ERROR)
   }
 
   if (result.status === 'integrity_error') {
     setResponseStatus(409)
-    throw new Error('Transfer integrity check failed')
+    throw new Error(m.transactions_error_integrity())
   }
 
   setResponseStatus(404)
-  throw new Error('Transaction not found')
+  throw new Error(m.transactions_error_not_found())
 }
 
 export const createTransaction = savedAction(createTransactionRequest)

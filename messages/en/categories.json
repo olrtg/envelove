@@ -1,0 +1,167 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "categories_category": "Category",
+  "categories_category_group": "Category Group",
+  "categories_assigned": "Assigned",
+  "categories_activity": "Activity",
+  "categories_available": "Available",
+  "categories_account": "Account",
+  "categories_date": "Date",
+  "categories_payee": "Payee",
+  "categories_memo": "Memo",
+  "categories_amount": "Amount",
+  "categories_activity_for": "Activity for {name}, {amount}",
+  "categories_activity_failed": "Activity could not be loaded.",
+  "categories_funded_spending_moved": "Funded spending moved from categories",
+  "categories_spending": "Spending",
+  "categories_returns": "Returns",
+  "categories_total_spending": "Total Spending",
+  "categories_funded_spending": "Funded Spending",
+  "categories_payments_and_returns": "Payments & Returns",
+  "categories_total_activity": "Total Activity",
+  "categories_assigned_for": "Assigned for {name}",
+  "categories_show_amounts_to_edit": "Show amounts to edit",
+  "categories_cover_overspending_for": "Cover overspending for {name}, {amount}",
+  "categories_move_money_from": "Move money from {name}, {amount}",
+  "categories_cash_overspent_tooltip": "A green category is a happy category. Make this category happy by adding funds from surplus categories.",
+  "categories_credit_overspent_tooltip": "You've overspent this category by {amount} with credit. Cover this overspending to avoid creating debt!",
+  "categories_payment_underfunded_tooltip": "You have {amount} set aside for payment. (Want to send more? Add money to Assigned.)",
+  "categories_payment_overspent_tooltip": "Red in your payment? Assign more (and cover overspending) to get back to green!",
+  "categories_payment_badge": "PAYMENT",
+  "categories_credit_cards_title": "Using Credit Cards",
+  "categories_credit_cards_description": "You assigned money to your categories, then charged a purchase on your card, so we moved the money from your categories to your credit card payment.",
+  "categories_target_overspent": "Overspent. {spent} of {funded}",
+  "categories_target_needed_this_month": "{amount} needed this month",
+  "categories_target_more_needed_this_month": "{amount} more needed this month",
+  "categories_target_needed_eventually": "{amount} needed eventually",
+  "categories_target_more_needed_eventually": "{amount} more needed eventually",
+  "categories_target_needed_by_date": "{amount} needed by {date}",
+  "categories_target_more_needed_by_date": "{amount} more needed by {date}",
+  "categories_target_needed_by_day": "{amount} needed by the {day}",
+  "categories_target_more_needed_by_day": "{amount} more needed by the {day}",
+  "categories_target_day": [
+    {
+      "declarations": [
+        "input day",
+        "local dayOrdinal = day: plural type=ordinal"
+      ],
+      "selectors": ["dayOrdinal"],
+      "match": {
+        "dayOrdinal=one": "{day}st",
+        "dayOrdinal=two": "{day}nd",
+        "dayOrdinal=few": "{day}rd",
+        "dayOrdinal=other": "{day}th"
+      }
+    }
+  ],
+  "categories_target_date": "{month} {day}",
+  "categories_target_on_track": "On Track",
+  "categories_target_funded": "Funded",
+  "categories_target_fully_spent": "Fully Spent",
+  "categories_target_spent": "Spent {spent} of {funded}",
+  "categories_target_status_spent": "{status}. Spent {spent} of {funded}",
+  "categories_target_none_underfunded": "No underfunded targets",
+  "categories_target_nothing_left": "There’s nothing left to assign to targets this month.",
+  "categories_money_moved_refresh_failed": "Money moved, but amounts could not refresh. Reload to see them.",
+  "categories_assigned_save_failed": "Could not save Assigned. Try again.",
+  "categories_refresh_failed": "Could not refresh amounts. Reload to see them.",
+  "categories_visibility_failed": "Could not update Category visibility. Try again.",
+  "categories_delete_failed": "Could not delete. Please try again.",
+  "categories_underfunded": "Underfunded",
+  "categories_amount_column": "Plan amount column",
+  "categories_drag_instructions": "Drag a handle to reorder. Categories can move between groups. Keyboard: Space to pick up, arrows to move, Space to drop, Escape to cancel.",
+  "categories_no_groups_title": "No Category Groups yet",
+  "categories_no_groups_description": "Create a group, then add the Categories that belong inside it.",
+  "categories_add_group": "Add Category Group",
+  "categories_new_group_name": "New Category Group name",
+  "categories_move_group": "Move Category Group {name}",
+  "categories_toggle_group": "Toggle Categories in {name}",
+  "categories_group_name": "Category Group name",
+  "categories_add_category": "Add Category",
+  "categories_actions_for": "Actions for {name}",
+  "categories_delete_menu": "Delete…",
+  "categories_new_category_name": "New Category name",
+  "categories_move_category": "Move Category {name}",
+  "categories_category_name": "Category name",
+  "categories_hide": "Hide",
+  "categories_toggle_hidden": "Toggle Hidden Categories",
+  "categories_hidden_categories": "Hidden Categories",
+  "categories_show": "Show",
+  "categories_delete_title": "Delete {name}?",
+  "categories_delete_empty_group": "This Category Group has no Categories.",
+  "categories_delete_group_categories": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Category will also be deleted.",
+        "countPlural=other": "{count} Categories will also be deleted."
+      }
+    }
+  ],
+  "categories_delete_group_categories_hidden": [
+    {
+      "declarations": [
+        "input count",
+        "input hidden",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Category, including {hidden} hidden, will also be deleted.",
+        "countPlural=other": "{count} Categories, including {hidden} hidden, will also be deleted."
+      }
+    }
+  ],
+  "categories_delete_transactions_use_them": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Transaction uses them.",
+        "countPlural=other": "{count} Transactions use them."
+      }
+    }
+  ],
+  "categories_delete_transactions_use_category": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Transaction uses this Category.",
+        "countPlural=other": "{count} Transactions use this Category."
+      }
+    }
+  ],
+  "categories_delete_choose_target": "Choose where to move them before deleting.",
+  "categories_delete_create_target": "Create or show another Category to move them to before deleting.",
+  "categories_delete_cannot_undo": "This action cannot be undone.",
+  "categories_move_transactions_to": "Move Transactions to",
+  "categories_no_matching": "No matching Categories.",
+  "categories_choose_category": "Choose a Category",
+  "categories_deleting": "Deleting…",
+  "categories_delete_group": "Delete Category Group",
+  "categories_delete_category": "Delete Category",
+  "categories_hide_payment_title": "Hide this payment category?",
+  "categories_hide_payment_description": "{name} will keep receiving payment activity while its Account is open. You can show it again from Hidden Categories.",
+  "categories_hide_category": "Hide Category",
+  "categories_name_invalid": "Enter a valid name.",
+  "categories_name_save_failed": "Could not save this name. Please try again.",
+  "categories_name_required": "Enter a name.",
+  "categories_name_too_long": "Use 80 characters or fewer.",
+  "categories_moved_group": "Moved {name}.",
+  "categories_moved_category": "Moved {name} to {group}.",
+  "categories_group_order_failed": "Could not save the Category Group order. Reload and try again.",
+  "categories_category_order_failed": "Could not save the Category order. Reload and try again.",
+  "categories_plan_not_found": "Plan not found",
+  "categories_credit_payment_not_found": "Credit Payment Category not found",
+  "categories_group_not_found": "Category Group not found",
+  "categories_category_not_found": "Category not found",
+  "categories_groups_changed": "Category Groups changed. Reload and try again.",
+  "categories_categories_changed": "Categories changed. Reload and try again.",
+  "categories_delete_target_required": "Transactions now use this Category. Choose where they should move.",
+  "categories_delete_target_invalid": "Choose another visible Category for these Transactions.",
+  "categories_inflow_group": "Inflow",
+  "categories_credit_card_payments_group": "Credit Card Payments",
+  "categories_ready_to_assign": "Ready to Assign"
+}

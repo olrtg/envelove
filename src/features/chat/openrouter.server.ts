@@ -6,14 +6,12 @@ import { createOpenRouterText } from '@tanstack/ai-openrouter'
 import type { ChatModelId } from './chat.server'
 import { db } from '#/db'
 import { openRouterConnections as connections } from '#/db/schema'
+import { m } from '#/paraglide/messages'
 
 const byOwner = (owner: string) => eq(connections.ownerId, owner)
 function encryptionKey(owner: string) {
   const secret = process.env.BETTER_AUTH_SECRET
-  if (!secret || secret.length < 32)
-    throw new Error(
-      'Configure a strong BETTER_AUTH_SECRET to connect OpenRouter.',
-    )
+  if (!secret || secret.length < 32) throw new Error(m.chat_weak_secret())
   return `${secret}:envelove:openrouter:${owner}`
 }
 
@@ -51,7 +49,7 @@ export function beginConnection(owner: string, planId?: string) {
     callback.protocol !== 'https:' &&
     !['localhost', '127.0.0.1', '[::1]'].includes(callback.hostname)
   )
-    throw new Error('Use HTTPS or localhost to connect OpenRouter.')
+    throw new Error(m.chat_insecure_callback())
   const verifier = randomBytes(32).toString('base64url')
   const state = randomBytes(24).toString('base64url')
   const pending = {
@@ -127,8 +125,7 @@ export async function finishConnection(owner: string, params: URLSearchParams) {
 
 export async function budgetChatAdapter(owner: string, model: ChatModelId) {
   const row = db.select().from(connections).where(byOwner(owner)).get()
-  if (!row?.encryptedKey)
-    throw new Error('Connect OpenRouter before sending a question.')
+  if (!row?.encryptedKey) throw new Error(m.chat_connect_first())
   const key = await symmetricDecrypt({
     key: encryptionKey(owner),
     data: row.encryptedKey,

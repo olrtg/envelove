@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { Button } from '#/components/ui/button'
 import { Skeleton } from '#/components/ui/skeleton'
+import { m } from '#/paraglide/messages'
 import { TransactionRegister } from '#/features/transactions/transaction-register'
 import { getTransactionRegister } from '#/features/transactions/transactions.functions'
 import { getLocalDate } from '#/features/transactions/transaction-money'
@@ -70,10 +71,10 @@ function TransactionRouteError() {
     <main className="flex min-h-full flex-1 items-center justify-center p-6">
       <div className="flex max-w-md flex-col items-center gap-3 text-center">
         <h1 className="font-heading text-xl font-semibold">
-          Transactions could not be loaded
+          {m.shell_transactions_load_failed()}
         </h1>
         <p className="text-sm text-muted-foreground">
-          The Account may not exist, or the request may have failed.
+          {m.shell_account_load_failed_reason()}
         </p>
         <Button
           onClick={() => {
@@ -82,7 +83,7 @@ function TransactionRouteError() {
           type="button"
           variant="outline"
         >
-          Try again
+          {m.shell_try_again()}
         </Button>
       </div>
     </main>

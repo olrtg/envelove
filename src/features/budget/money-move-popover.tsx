@@ -40,6 +40,7 @@ import {
   formatMilliunitsForInput,
 } from '#/features/transactions/transaction-money'
 import { formatCurrencyForCountry } from '#/lib/country-profiles'
+import { m } from '#/paraglide/messages'
 
 import { getMoneyMoveOptions, moveMoney } from './budget.functions'
 
@@ -75,7 +76,7 @@ export function MoneyMovePopover({
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
         align="end"
-        aria-label={`Manage money for ${target.name}`}
+        aria-label={m.budget_manage_money({ name: target.name })}
         className="w-[min(22rem,calc(100vw-2rem))] gap-4 p-4"
         onCloseAutoFocus={(event) => {
           // A new control may have focus before this popover finishes closing.
@@ -141,18 +142,18 @@ function MoneyMoveForm({
   const future = sourceMonth !== month
   const title = isReadyToAssign
     ? covering
-      ? 'Fix Ready to Assign'
-      : 'Assign Money'
+      ? m.budget_fix_ready_to_assign()
+      : m.budget_assign_money()
     : covering
-      ? 'Cover Overspending'
-      : 'Move Money'
+      ? m.budget_cover_overspending()
+      : m.budget_move_money()
   const action = covering
     ? isReadyToAssign
-      ? 'Un-assign'
-      : 'Cover'
+      ? m.budget_unassign()
+      : m.budget_cover()
     : isReadyToAssign
-      ? 'Assign'
-      : 'Move'
+      ? m.budget_assign()
+      : m.budget_move()
   const format = (amount: number) =>
     formatCurrencyForCountry(
       amount / 1000,
@@ -206,11 +207,7 @@ function MoneyMoveForm({
         },
       })
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Could not move money. Try again.',
-      )
+      setError(cause instanceof Error ? cause.message : m.budget_move_failed())
       setIsSaving(false)
       return
     }
@@ -237,13 +234,13 @@ function MoneyMoveForm({
           className="flex items-center gap-2 text-muted-foreground"
         >
           <Spinner />
-          Loading categories…
+          {m.budget_loading_categories()}
         </p>
       ) : options.isError ? (
         <>
-          <FieldError>Could not load categories.</FieldError>
+          <FieldError>{m.budget_categories_failed()}</FieldError>
           <Button onClick={() => void options.refetch()} variant="outline">
-            Try again
+            {m.budget_try_again()}
           </Button>
         </>
       ) : (
@@ -252,11 +249,15 @@ function MoneyMoveForm({
             <FieldGroup className="gap-4">
               {covering ? (
                 <p className="text-sm text-muted-foreground">
-                  {format(Math.max(0, -targetAvailable))} to cover
+                  {m.budget_amount_to_cover({
+                    amount: format(Math.max(0, -targetAvailable)),
+                  })}
                 </p>
               ) : (
                 <Field data-invalid={amountInvalid}>
-                  <FieldLabel htmlFor={`${id}-amount`}>Amount</FieldLabel>
+                  <FieldLabel htmlFor={`${id}-amount`}>
+                    {m.budget_amount()}
+                  </FieldLabel>
                   <Input
                     id={`${id}-amount`}
                     inputMode="decimal"
@@ -269,15 +270,15 @@ function MoneyMoveForm({
                     onFocus={(event) => event.currentTarget.select()}
                   />
                   {amountInvalid && (
-                    <FieldError>
-                      Enter a positive amount in the Plan currency.
-                    </FieldError>
+                    <FieldError>{m.budget_amount_invalid()}</FieldError>
                   )}
                 </Field>
               )}
               {covering && !isReadyToAssign && futureMonths.length > 0 && (
                 <Field>
-                  <FieldLabel htmlFor={`${id}-month`}>From month</FieldLabel>
+                  <FieldLabel htmlFor={`${id}-month`}>
+                    {m.budget_from_month()}
+                  </FieldLabel>
                   <Select
                     value={sourceMonth}
                     onValueChange={(value) => {
@@ -304,37 +305,39 @@ function MoneyMoveForm({
                 <FieldLabel htmlFor={`${id}-category`}>
                   {covering
                     ? isReadyToAssign
-                      ? 'Un-assign money from'
-                      : 'Cover from'
-                    : 'To'}
+                      ? m.budget_unassign_from()
+                      : m.budget_cover_from()
+                    : m.budget_to()}
                 </FieldLabel>
                 <SearchableSelect
                   emptyMessage={
                     covering
-                      ? 'No categories with money to cover this.'
-                      : 'No matching categories.'
+                      ? m.budget_no_cover_categories()
+                      : m.budget_no_matching_categories()
                   }
                   groups={groups}
                   id={`${id}-category`}
                   onChange={setSelected}
-                  placeholder="Choose a category…"
+                  placeholder={m.budget_choose_category()}
                   value={selected}
                 />
                 <FieldDescription>
                   {future
-                    ? 'Amounts show Assigned in this future month, not Available.'
-                    : 'Amounts show Available in this month.'}
+                    ? m.budget_future_amounts_hint()
+                    : m.budget_available_amounts_hint()}
                 </FieldDescription>
               </Field>
               {covering && selected && (
                 <p className="text-sm" aria-live="polite">
-                  {format(coverage)} will be{' '}
-                  {isReadyToAssign ? 'unassigned' : 'moved'}.
+                  {isReadyToAssign
+                    ? m.budget_will_be_unassigned({ amount: format(coverage) })
+                    : m.budget_will_be_moved({ amount: format(coverage) })}
                   {coverage < -targetAvailable && (
                     <>
                       {' '}
-                      {format(-targetAvailable - coverage)} will remain to
-                      cover.
+                      {m.budget_will_remain({
+                        amount: format(-targetAvailable - coverage),
+                      })}
                     </>
                   )}
                 </p>
@@ -342,7 +345,7 @@ function MoneyMoveForm({
               {error && <FieldError>{error}</FieldError>}
               <div className="flex justify-end gap-2">
                 <Button onClick={onClose} type="button" variant="outline">
-                  Cancel
+                  {m.common_cancel()}
                 </Button>
                 <Button disabled={!selected || isSaving} type="submit">
                   {isSaving && <Spinner data-icon="inline-start" />}
@@ -398,7 +401,7 @@ function moneyMoveChoices({
       items: [
         {
           value: readyToAssignValue,
-          label: 'Ready to Assign',
+          label: m.budget_ready_to_assign(),
           detail: format(amount),
         },
       ],

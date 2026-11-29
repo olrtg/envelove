@@ -9,6 +9,7 @@ import * as schema from '#/db/schema'
 import { insertPlan } from '#/features/plans/plans.server'
 import { emailAllowed, revokeSessions } from '#/lib/auth-allowlist.server'
 import { sendSignInCodeEmail } from '#/lib/email.server'
+import { m } from '#/paraglide/messages'
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -17,6 +18,11 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: false,
+  },
+  user: {
+    additionalFields: {
+      locale: { type: 'string', required: false, input: false },
+    },
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
@@ -29,7 +35,9 @@ export const auth = betterAuth({
           break
         case '/sign-in/email-otp':
           if (!emailAllowed(ctx.body.email)) {
-            throw new APIError('BAD_REQUEST', { message: 'Invalid code' })
+            throw new APIError('BAD_REQUEST', {
+              message: m.auth_invalid_code(),
+            })
           }
           break
         case '/get-session':

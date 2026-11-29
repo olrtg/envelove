@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-start/server'
 
 import { requireUser } from '#/lib/auth-session.server'
+import { m } from '#/paraglide/messages'
 
 import {
   createAccountSchema,
@@ -38,7 +39,7 @@ const createAccountRequest = createServerFn({ method: 'POST' })
 
       if (!account) {
         setResponseStatus(404)
-        throw new Error('Plan not found')
+        throw new Error(m.plans_not_found())
       }
 
       return account
@@ -55,7 +56,7 @@ const updateAccountRequest = createServerFn({ method: 'POST' })
 
       if (!account) {
         setResponseStatus(404)
-        throw new Error('Account not found')
+        throw new Error(m.accounts_not_found())
       }
 
       return account

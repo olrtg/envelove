@@ -1,0 +1,22 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "common_cancel": "Cancelar",
+  "common_save": "Guardar",
+  "common_delete": "Eliminar",
+  "common_edit": "Editar",
+  "common_add": "Agregar",
+  "common_close": "Cerrar",
+  "common_done": "Listo",
+  "common_undo": "Deshacer",
+  "common_redo": "Rehacer",
+  "common_rename": "Cambiar nombre",
+  "common_create": "Crear",
+  "common_confirm": "Confirmar",
+  "common_back": "Volver",
+  "common_loading": "Cargando…",
+  "common_saving": "Guardando…",
+  "common_search": "Buscar",
+  "common_none": "Ninguno",
+  "common_request_failed": "La solicitud falló",
+  "common_try_again": "Algo salió mal. Inténtalo de nuevo."
+}

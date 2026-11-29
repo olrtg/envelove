@@ -1,0 +1,28 @@
+{
+  "$schema": "https://inlang.com/schema/project-settings",
+  "baseLocale": "en",
+  "locales": ["en", "es"],
+  "modules": [
+    "https://cdn.jsdelivr.net/npm/@inlang/plugin-message-format@4/dist/index.js"
+  ],
+  "plugin.inlang.messageFormat": {
+    "pathPattern": [
+      "./messages/{locale}/common.json",
+      "./messages/{locale}/settings.json",
+      "./messages/{locale}/ui.json",
+      "./messages/{locale}/shell.json",
+      "./messages/{locale}/auth.json",
+      "./messages/{locale}/plans.json",
+      "./messages/{locale}/accounts.json",
+      "./messages/{locale}/importing.json",
+      "./messages/{locale}/budget.json",
+      "./messages/{locale}/categories.json",
+      "./messages/{locale}/history.json",
+      "./messages/{locale}/targets.json",
+      "./messages/{locale}/transactions.json",
+      "./messages/{locale}/payees.json",
+      "./messages/{locale}/reports.json",
+      "./messages/{locale}/chat.json"
+    ]
+  }
+}

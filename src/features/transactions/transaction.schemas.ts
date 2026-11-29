@@ -1,31 +1,34 @@
 import { z } from 'zod'
 
 import { payeeNameSchema } from '#/features/payees/payee.schemas'
+import { m } from '#/paraglide/messages'
 
 export const transactionDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date.')
-  .refine((value) => {
-    const parsed = new Date(`${value}T00:00:00.000Z`)
-    return (
-      !Number.isNaN(parsed.valueOf()) &&
-      parsed.toISOString().slice(0, 10) === value
-    )
-  }, 'Enter a valid date.')
+  .regex(/^\d{4}-\d{2}-\d{2}$/, { error: () => m.transactions_invalid_date() })
+  .refine(
+    (value) => {
+      const parsed = new Date(`${value}T00:00:00.000Z`)
+      return (
+        !Number.isNaN(parsed.valueOf()) &&
+        parsed.toISOString().slice(0, 10) === value
+      )
+    },
+    { error: () => m.transactions_invalid_date() },
+  )
 
-const nullableTrimmedText = (maximum: number, message: string) =>
+const nullableTrimmedText = (maximum: number, message: () => string) =>
   z.union([
     z
       .string()
       .trim()
-      .max(maximum, message)
+      .max(maximum, { error: message })
       .transform((value) => value || null),
     z.null(),
   ])
 
-export const transactionMemoSchema = nullableTrimmedText(
-  200,
-  'Use 200 characters or fewer for the Memo.',
+export const transactionMemoSchema = nullableTrimmedText(200, () =>
+  m.transactions_memo_too_long(),
 )
 
 export const transactionPayeeInputSchema = z.discriminatedUnion('kind', [
@@ -39,15 +42,19 @@ export const transactionPayeeInputSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('transfer'),
-    accountId: z.string().min(1, 'Select a Transfer Account.'),
+    accountId: z
+      .string()
+      .min(1, { error: () => m.transactions_transfer_account_required() }),
   }),
 ])
 
 export const transactionAmountSchema = z
   .number()
-  .int('Enter a valid amount.')
-  .safe('The amount is too large.')
-  .refine((amount) => amount !== 0, 'Enter a nonzero amount.')
+  .int({ error: () => m.transactions_amount_invalid() })
+  .safe({ error: () => m.transactions_amount_too_large() })
+  .refine((amount) => amount !== 0, {
+    error: () => m.transactions_amount_nonzero(),
+  })
 
 export const transactionRegisterSchema = z.object({
   planId: z.string().min(1),
@@ -95,7 +102,7 @@ const transactionFieldsSchema = z
     if (transaction.payee.kind === 'transfer' && transaction.categoryId) {
       context.addIssue({
         code: 'custom',
-        message: 'A Transfer does not use a Category.',
+        message: m.transactions_transfer_no_category(),
         path: ['categoryId'],
       })
     }
@@ -103,19 +110,23 @@ const transactionFieldsSchema = z
     if (transaction.cleared && transaction.date > transaction.today) {
       context.addIssue({
         code: 'custom',
-        message: 'A future Transaction cannot be Cleared.',
+        message: m.transactions_future_cannot_clear(),
         path: ['cleared'],
       })
     }
   })
 
 export const createTransactionSchema = transactionFieldsSchema.safeExtend({
-  accountId: z.string().min(1, 'Select an Account.'),
+  accountId: z
+    .string()
+    .min(1, { error: () => m.transactions_account_required() }),
 })
 
 export const updateTransactionSchema = transactionFieldsSchema.safeExtend({
   id: z.string().min(1),
-  accountId: z.string().min(1, 'Select an Account.'),
+  accountId: z
+    .string()
+    .min(1, { error: () => m.transactions_account_required() }),
   confirmation: z.string().optional(),
   futureDraftDate: transactionDateSchema.optional(),
   confirmUnlink: z.boolean().optional().default(false),

@@ -26,6 +26,7 @@ import { useMoney } from '#/hooks/use-amount-privacy'
 import { getCountryProfile } from '#/lib/country-profiles'
 import type { CountryCode, CurrencyCode } from '#/lib/country-profiles'
 import { cn } from '#/lib/utils'
+import { m } from '#/paraglide/messages'
 
 import { amountColumnClassName } from './budget-cells'
 import {
@@ -81,7 +82,10 @@ export function ActivityCell({
   return (
     <ActivityPopover amount={amount} currency={currency} source={source}>
       <Button
-        aria-label={`Activity for ${source.name}, ${formatted}`}
+        aria-label={m.categories_activity_for({
+          name: source.name,
+          amount: formatted,
+        })}
         className={cn(
           amountColumnClassName,
           'plan-activity justify-end text-sm font-normal tabular-nums',
@@ -120,7 +124,7 @@ function ActivityPopover({
       >
         <PopoverHeader>
           <PopoverTitle className="font-heading text-lg font-semibold">
-            Activity
+            {m.categories_activity()}
           </PopoverTitle>
           <PopoverDescription>{source.name}</PopoverDescription>
         </PopoverHeader>
@@ -142,7 +146,7 @@ function ActivityPopover({
 
         <div className="flex justify-end">
           <Button onClick={close} size="sm" type="button">
-            Close
+            {m.common_close()}
           </Button>
         </div>
       </PopoverContent>
@@ -165,7 +169,7 @@ function useSignedMoney(currency: PlanCurrency) {
 function ActivityQueryFallback({ isError }: { isError: boolean }) {
   return isError ? (
     <p className="py-4 text-sm text-destructive" role="alert">
-      Activity could not be loaded.
+      {m.categories_activity_failed()}
     </p>
   ) : (
     <div className="flex justify-center py-6">
@@ -218,18 +222,20 @@ function CategoryActivity({
     <Table className="activity-table table-fixed">
       <TableHeader>
         <TableRow className="text-xs uppercase tracking-wide hover:bg-transparent">
-          <TableHead className="w-36">Account</TableHead>
-          <TableHead className="w-32">Date</TableHead>
-          <TableHead>Payee</TableHead>
-          <TableHead>Memo</TableHead>
-          <TableHead className="w-32 text-right">Amount</TableHead>
+          <TableHead className="w-36">{m.categories_account()}</TableHead>
+          <TableHead className="w-32">{m.categories_date()}</TableHead>
+          <TableHead>{m.categories_payee()}</TableHead>
+          <TableHead>{m.categories_memo()}</TableHead>
+          <TableHead className="w-32 text-right">
+            {m.categories_amount()}
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {fundedSpending !== 0 && (
           <TableRow>
             <TableCell colSpan={4}>
-              Funded spending moved from categories
+              {m.categories_funded_spending_moved()}
             </TableCell>
             <TableCell className="text-right tabular-nums">
               {signedAmount(fundedSpending)}
@@ -287,12 +293,23 @@ function CreditPaymentActivity({
   }
   const { summary, transactions } = activityQuery.data
   const lines = [
-    { label: 'Spending', amount: summary.spending },
-    { label: 'Returns', amount: summary.returns },
-    { label: 'Total Spending', amount: summary.totalSpending, total: true },
-    { label: 'Funded Spending', amount: summary.fundedSpending },
-    { label: 'Payments & Returns', amount: summary.paymentsAndReturns },
-    { label: 'Total Activity', amount: summary.totalActivity, total: true },
+    { label: m.categories_spending(), amount: summary.spending },
+    { label: m.categories_returns(), amount: summary.returns },
+    {
+      label: m.categories_total_spending(),
+      amount: summary.totalSpending,
+      total: true,
+    },
+    { label: m.categories_funded_spending(), amount: summary.fundedSpending },
+    {
+      label: m.categories_payments_and_returns(),
+      amount: summary.paymentsAndReturns,
+    },
+    {
+      label: m.categories_total_activity(),
+      amount: summary.totalActivity,
+      total: true,
+    },
   ]
 
   return (
@@ -315,11 +332,13 @@ function CreditPaymentActivity({
       <Table className="activity-table table-fixed">
         <TableHeader>
           <TableRow className="text-xs uppercase tracking-wide hover:bg-transparent">
-            <TableHead className="w-28">Date</TableHead>
-            <TableHead>Payee</TableHead>
-            <TableHead>Category</TableHead>
-            <TableHead>Memo</TableHead>
-            <TableHead className="w-32 text-right">Amount</TableHead>
+            <TableHead className="w-28">{m.categories_date()}</TableHead>
+            <TableHead>{m.categories_payee()}</TableHead>
+            <TableHead>{m.categories_category()}</TableHead>
+            <TableHead>{m.categories_memo()}</TableHead>
+            <TableHead className="w-32 text-right">
+              {m.categories_amount()}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

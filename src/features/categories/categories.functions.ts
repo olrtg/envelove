@@ -9,6 +9,7 @@ import {
 
 import { emptyCategoryBudget } from '#/features/budget/budget-engine'
 import { requireUser } from '#/lib/auth-session.server'
+import { m } from '#/paraglide/messages'
 
 import {
   categoryActivitySchema,
@@ -66,7 +67,7 @@ export const getCategoryHierarchy = createServerFn({ method: 'GET' })
 
     if (!groups) {
       setResponseStatus(404)
-      throw new Error('Plan not found')
+      throw new Error(m.categories_plan_not_found())
     }
 
     return groups
@@ -84,7 +85,7 @@ export const getCategoryActivity = createServerFn({ method: 'GET' })
 
     if (!activity) {
       setResponseStatus(404)
-      throw new Error('Plan not found')
+      throw new Error(m.categories_plan_not_found())
     }
 
     return activity
@@ -102,7 +103,7 @@ export const getCreditPaymentActivity = createServerFn({ method: 'GET' })
 
     if (!activity) {
       setResponseStatus(404)
-      throw new Error('Credit Payment Category not found')
+      throw new Error(m.categories_credit_payment_not_found())
     }
 
     return activity
@@ -121,7 +122,7 @@ const createCategoryGroupRequest = createServerFn({ method: 'POST' })
 
       if (!group) {
         setResponseStatus(404)
-        throw new Error('Plan not found')
+        throw new Error(m.categories_plan_not_found())
       }
 
       return {
@@ -153,7 +154,7 @@ const updateCategoryGroupNameRequest = createServerFn({ method: 'POST' })
 
         if (!group) {
           setResponseStatus(404)
-          throw new Error('Category Group not found')
+          throw new Error(m.categories_group_not_found())
         }
 
         return group
@@ -174,7 +175,7 @@ const createCategoryRequest = createServerFn({ method: 'POST' })
 
       if (!category) {
         setResponseStatus(404)
-        throw new Error('Category Group not found')
+        throw new Error(m.categories_group_not_found())
       }
 
       return {
@@ -201,7 +202,7 @@ const updateCategoryNameRequest = createServerFn({ method: 'POST' })
 
       if (!category) {
         setResponseStatus(404)
-        throw new Error('Category not found')
+        throw new Error(m.categories_category_not_found())
       }
 
       return category
@@ -221,7 +222,7 @@ const updateCategoryHiddenRequest = createServerFn({ method: 'POST' })
 
       if (!category) {
         setResponseStatus(404)
-        throw new Error('Category not found')
+        throw new Error(m.categories_category_not_found())
       }
 
       return { ...category, internal: category.kind !== 'ordinary' }
@@ -241,7 +242,7 @@ const reorderCategoryGroupsRequest = createServerFn({ method: 'POST' })
       () => {
         if (!reorderOwnedCategoryGroups({ ...data, ownerId: user.id })) {
           setResponseStatus(409)
-          throw new Error('Category Groups changed. Reload and try again.')
+          throw new Error(m.categories_groups_changed())
         }
         return { success: true }
       },
@@ -256,7 +257,7 @@ const moveCategoryRequest = createServerFn({ method: 'POST' })
     return captureAction(user.id, request, 'moveCategory', data, () => {
       if (!moveOwnedCategory({ ...data, ownerId: user.id })) {
         setResponseStatus(409)
-        throw new Error('Categories changed. Reload and try again.')
+        throw new Error(m.categories_categories_changed())
       }
       return { success: true }
     })
@@ -270,7 +271,7 @@ const deleteCategoryRequest = createServerFn({ method: 'POST' })
     return captureAction(user.id, request, 'deleteCategory', data, () => {
       return unwrapDeleteResult(
         deleteOwnedCategory({ ownerId: user.id, ...data }),
-        'Category not found',
+        m.categories_category_not_found(),
       )
     })
   })
@@ -283,7 +284,7 @@ const deleteCategoryGroupRequest = createServerFn({ method: 'POST' })
     return captureAction(user.id, request, 'deleteCategoryGroup', data, () => {
       return unwrapDeleteResult(
         deleteOwnedCategoryGroup({ ownerId: user.id, ...data }),
-        'Category Group not found',
+        m.categories_group_not_found(),
       )
     })
   })
@@ -299,8 +300,8 @@ function unwrapDeleteResult(result: DeleteCategoryResult, notFound: string) {
   setResponseStatus(409)
   throw new Error(
     result.status === 'target_required'
-      ? 'Transactions now use this Category. Choose where they should move.'
-      : 'Choose another visible Category for these Transactions.',
+      ? m.categories_delete_target_required()
+      : m.categories_delete_target_invalid(),
   )
 }
 
