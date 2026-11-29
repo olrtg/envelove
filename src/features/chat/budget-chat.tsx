@@ -25,6 +25,7 @@ import {
 } from '#/components/ui/alert'
 import { Bubble, BubbleContent } from '#/components/ui/bubble'
 import { Button } from '#/components/ui/button'
+import { createId } from '#/lib/id'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -145,7 +146,7 @@ export function BudgetChat({
   const [draft, setDraft] = useState('')
   const [connectionError, setConnectionError] = useState(initialError)
   const [settings, setSettings] = useState<Settings>({ model, effort })
-  const [threadId] = useState(() => crypto.randomUUID())
+  const [threadId] = useState(createId)
   const { messages, sendMessage, status, error, stop, reload, clear } = useChat(
     {
       threadId,
@@ -559,26 +560,29 @@ function Reply({
         )}
         {!streaming && text && (
           <MessageFooter className="-ml-2 gap-0">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={copied ? m.chat_copied() : m.chat_copy_answer()}
-                  onClick={() => {
-                    void navigator.clipboard.writeText(text).then(() => {
-                      setCopied(true)
-                      setTimeout(() => setCopied(false), 2000)
-                    })
-                  }}
-                >
-                  {copied ? <Check /> : <Copy />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {copied ? m.chat_copied() : m.chat_copy()}
-              </TooltipContent>
-            </Tooltip>
+            {window.isSecureContext && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={copied ? m.chat_copied() : m.chat_copy_answer()}
+                    onClick={() => {
+                      // eslint-disable-next-line no-restricted-syntax -- guarded by isSecureContext above
+                      void navigator.clipboard.writeText(text).then(() => {
+                        setCopied(true)
+                        setTimeout(() => setCopied(false), 2000)
+                      })
+                    }}
+                  >
+                    {copied ? <Check /> : <Copy />}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {copied ? m.chat_copied() : m.chat_copy()}
+                </TooltipContent>
+              </Tooltip>
+            )}
             {onRetry && (
               <Tooltip>
                 <TooltipTrigger asChild>

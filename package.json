@@ -17,7 +17,7 @@
     "preview": "vite preview",
     "lint": "eslint",
     "i18n": "paraglide-js compile --silent --strategy custom-account custom-document cookie preferredLanguage baseLocale",
-    "test": "pnpm i18n && tsx --test src/features/**/*.test.ts src/lib/*.test.ts",
+    "test": "pnpm i18n && eslint && tsx --test src/features/**/*.test.ts src/lib/*.test.ts",
     "format": "prettier --write . && eslint --fix",
     "check": "prettier --check .",
     "start": "node .output/server/index.mjs",

@@ -9,6 +9,8 @@ These are a reference, not a spec — we may intentionally diverge from how YNAB
 
 Prefer composing shadcn/ui components over building custom UI when they support the required behavior.
 
+Self-hosters run Envelove over plain HTTP on LAN addresses, where browsers hide secure-context APIs (`crypto.randomUUID`, `crypto.subtle`, `navigator.clipboard`, and similar). In browser code, generate IDs with `createId()` from `src/lib/id.ts` (validate with `z.nanoid()`), and guard other secure-context APIs with `window.isSecureContext`. `pnpm test` runs ESLint, which enforces this.
+
 <!-- intent-skills:start -->
 
 # TanStack Intent - before editing files, run the matching guidance command.

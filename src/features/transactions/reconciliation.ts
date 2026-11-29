@@ -60,6 +60,7 @@ export function reconciliationSnapshot({
 // Only the digest travels with the completion request and its operation receipt.
 export async function reconciliationVersion(balance: ReviewedBalance) {
   const bytes = new TextEncoder().encode(reconciliationSnapshot(balance))
+  // eslint-disable-next-line no-restricted-syntax -- only tests call this; the browser receives the version from the server
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0'),
