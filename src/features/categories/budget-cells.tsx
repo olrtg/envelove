@@ -31,7 +31,7 @@ import { m } from '#/paraglide/messages'
 import type { PlanCurrency } from './activity-cell'
 
 export const amountColumnClassName =
-  'plan-amount shrink-0 px-2 text-right md:w-32'
+  'plan-amount min-w-28 shrink-0 px-2 text-right md:w-32'
 
 function formatForInput(amount: number, currency: PlanCurrency) {
   const digits = formatMilliunitsForInput(

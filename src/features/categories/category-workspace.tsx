@@ -781,7 +781,7 @@ function SortableCategoryGroup({
     >
       <div
         className={cn(
-          'flex min-h-11 items-center gap-1 border-b bg-muted/50 pl-2 pr-3 transition-colors',
+          'flex min-h-11 items-center border-b bg-muted/50 pl-2 pr-3 transition-colors',
           dropTarget.isDropTarget && 'bg-accent',
         )}
         ref={groupDropTargetRef}
@@ -931,7 +931,7 @@ function GroupDragOverlay({
   // Mirror the whole group so the overlay matches the space it leaves behind.
   return (
     <div className="overflow-hidden rounded-lg border bg-background text-foreground shadow-lg">
-      <div className="flex min-h-11 items-center gap-1 bg-muted px-2">
+      <div className="flex min-h-11 items-center bg-muted px-2">
         <span className="flex size-7 shrink-0 items-center justify-center text-muted-foreground">
           <GripVertical className="size-4" />
         </span>
