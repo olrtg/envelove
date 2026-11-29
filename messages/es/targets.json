@@ -39,6 +39,8 @@
   "targets_progress_underfunded": "Falta asignar {amount}",
   "targets_progress_met": "Meta cumplida",
   "targets_progress_bar_label": "Progreso de la meta mensual",
+  "targets_balance_title": "Saldo disponible",
+  "targets_left_over_from": "Sobrante de {month}",
   "targets_this_month": "Meta de este mes",
   "targets_assigned": "Asignado",
   "targets_to_go": "Falta",

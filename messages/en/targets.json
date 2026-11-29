@@ -39,6 +39,8 @@
   "targets_progress_underfunded": "{amount} underfunded",
   "targets_progress_met": "Target met",
   "targets_progress_bar_label": "Monthly target progress",
+  "targets_balance_title": "Available balance",
+  "targets_left_over_from": "Left over from {month}",
   "targets_this_month": "This month’s target",
   "targets_assigned": "Assigned",
   "targets_to_go": "To go",

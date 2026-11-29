@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { X } from 'lucide-react'
 import { useIsMobile } from '#/hooks/use-mobile'
 import type { ReactNode } from 'react'
@@ -27,6 +27,7 @@ import {
   formatMilliunitsForInput,
 } from '#/features/transactions/transaction-money'
 import {
+  addMonths,
   formatPlanMonth,
   lastDayOfMonth,
   monthOfDate,
@@ -110,8 +111,43 @@ export function TargetPanel({
     }
   }
   const subtitle = m.targets_panel_subtitle({ month: formatPlanMonth(month) })
+  const amounts: Array<[string, number]> = [
+    [
+      m.targets_left_over_from({
+        month: formatPlanMonth(addMonths(month, -1), { month: 'long' }),
+      }),
+      category.carryover,
+    ],
+    [
+      m.budget_assigned_in({
+        month: formatPlanMonth(month, { month: 'long' }),
+      }),
+      category.assigned,
+    ],
+    [m.categories_activity(), category.activity],
+  ]
   const body = (
     <div className="flex flex-col gap-5 px-4 pb-5">
+      {!editing && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {m.targets_balance_title()}
+          </h3>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 tabular-nums">
+            {amounts.map(([label, amount]) => (
+              <Fragment key={label}>
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="text-right">{money(amount)}</dd>
+              </Fragment>
+            ))}
+            <div className="col-span-2 my-1 border-t" />
+            <dt className="font-medium">{m.categories_available()}</dt>
+            <dd className="text-right font-semibold">
+              {money(category.available)}
+            </dd>
+          </dl>
+        </section>
+      )}
       {editing && !hidden ? (
         <TargetEditor
           target={target}
