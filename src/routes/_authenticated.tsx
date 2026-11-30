@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import {
   Outlet,
+  ScriptOnce,
   createFileRoute,
   redirect,
   useMatches,
@@ -7,6 +9,7 @@ import {
 
 import { AppShell } from '#/components/app-shell'
 import { getAuthSession } from '#/lib/auth.functions'
+import { setTheme, syncThemeScript, userTheme } from '#/lib/theme'
 
 export const Route = createFileRoute('/_authenticated')({
   beforeLoad: async () => {
@@ -27,6 +30,10 @@ export const Route = createFileRoute('/_authenticated')({
 
 function AuthenticatedLayout() {
   const { user } = Route.useRouteContext()
+  const theme = userTheme(user.theme)
+  // The script covers server-rendered loads; the effect covers client
+  // navigations such as signing in.
+  useEffect(() => setTheme(theme), [theme])
   const matches = useMatches()
   const planMatch = matches.find(
     (match) => match.routeId === '/_authenticated/plans/$planId',
@@ -37,24 +44,30 @@ function AuthenticatedLayout() {
   )
 
   return (
-    <AppShell
-      activeAccountId={accountMatch ? accountMatch.params.accountId : undefined}
-      activeAllAccounts={matches.some(
-        (match) => match.routeId === '/_authenticated/plans/$planId/accounts/',
-      )}
-      activePayees={matches.some(
-        (match) => match.routeId === '/_authenticated/plans/$planId/payees',
-      )}
-      activeReflect={matches.some(
-        (match) => match.routeId === '/_authenticated/plans/$planId/reflect',
-      )}
-      activeChat={matches.some(
-        (match) => match.routeId === '/_authenticated/plans/$planId/chat',
-      )}
-      activePlanId={planMatch ? planMatch.params.planId : undefined}
-      user={user}
-    >
-      <Outlet />
-    </AppShell>
+    <>
+      <ScriptOnce>{syncThemeScript(theme)}</ScriptOnce>
+      <AppShell
+        activeAccountId={
+          accountMatch ? accountMatch.params.accountId : undefined
+        }
+        activeAllAccounts={matches.some(
+          (match) =>
+            match.routeId === '/_authenticated/plans/$planId/accounts/',
+        )}
+        activePayees={matches.some(
+          (match) => match.routeId === '/_authenticated/plans/$planId/payees',
+        )}
+        activeReflect={matches.some(
+          (match) => match.routeId === '/_authenticated/plans/$planId/reflect',
+        )}
+        activeChat={matches.some(
+          (match) => match.routeId === '/_authenticated/plans/$planId/chat',
+        )}
+        activePlanId={planMatch ? planMatch.params.planId : undefined}
+        user={user}
+      >
+        <Outlet />
+      </AppShell>
+    </>
   )
 }

@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { ArrowLeft, ArrowUpRight, Link2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Link2,
+  Monitor,
+  Moon,
+  Sun,
+} from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { Badge } from '#/components/ui/badge'
 import {
@@ -25,7 +32,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { saveAccountLocale } from '#/lib/locale.functions'
+import { setTheme, themes, userTheme } from '#/lib/theme'
+import type { Theme } from '#/lib/theme'
+import { saveAccountTheme } from '#/lib/theme.functions'
 import { m } from '#/paraglide/messages'
 import { getLocale, locales, setLocale } from '#/paraglide/runtime'
 import type { Locale } from '#/paraglide/runtime'
@@ -80,6 +91,7 @@ function AccountSettings() {
         </h1>
       </header>
       <LanguageSection />
+      <AppearanceSection />
       <section
         aria-labelledby="connections-title"
         className="flex flex-col gap-4"
@@ -166,6 +178,71 @@ function AccountSettings() {
         </Link>
       )}
     </main>
+  )
+}
+
+const themeOptions = [
+  { value: 'light', icon: Sun, label: () => m.settings_theme_light() },
+  { value: 'dark', icon: Moon, label: () => m.settings_theme_dark() },
+  { value: 'system', icon: Monitor, label: () => m.settings_theme_system() },
+] as const
+
+function AppearanceSection() {
+  const { user } = Route.useRouteContext()
+  const router = useRouter()
+  const [theme, setLocalTheme] = useState(userTheme(user.theme))
+  const [error, setError] = useState('')
+  async function change(next: Theme) {
+    const previous = theme
+    setLocalTheme(next)
+    setTheme(next)
+    setError('')
+    try {
+      await saveAccountTheme({ data: { theme: next } })
+      await router.invalidate()
+    } catch {
+      setLocalTheme(previous)
+      setTheme(previous)
+      setError(m.settings_theme_failed())
+    }
+  }
+  return (
+    <section aria-labelledby="appearance-title" className="flex flex-col gap-4">
+      <div>
+        <h2
+          id="appearance-title"
+          className="font-heading text-xl font-semibold"
+        >
+          {m.settings_theme_title()}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {m.settings_theme_description()}
+        </p>
+      </div>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        spacing={0}
+        value={theme}
+        aria-label={m.settings_theme_label()}
+        onValueChange={(value) => {
+          const next = themes.find((item) => item === value)
+          if (next && next !== theme) void change(next)
+        }}
+      >
+        {themeOptions.map(({ value, icon: Icon, label }) => (
+          <ToggleGroupItem key={value} value={value} className="px-3">
+            <Icon data-icon="inline-start" />
+            {label()}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </section>
   )
 }
 

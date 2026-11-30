@@ -11,6 +11,8 @@ export const user = sqliteTable('user', {
   image: text('image'),
   // The app language the user chose; null follows the browser.
   locale: text('locale'),
+  // light, dark, or system; null follows the system.
+  theme: text('theme'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .notNull(),

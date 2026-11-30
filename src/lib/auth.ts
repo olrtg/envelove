@@ -22,6 +22,7 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       locale: { type: 'string', required: false, input: false },
+      theme: { type: 'string', required: false, input: false },
     },
   },
   hooks: {

@@ -15,6 +15,7 @@ import {
   useDeviceAmountPrivacy,
 } from '#/hooks/use-amount-privacy'
 
+import { themeScript } from '#/lib/theme'
 import { defineCustomClientStrategy, getLocale } from '#/paraglide/runtime'
 
 import type { QueryClient } from '@tanstack/react-query'
@@ -31,8 +32,6 @@ if (typeof document !== 'undefined') {
     setLocale: () => {},
   })
 }
-
-const systemThemeScript = `(function(){var m=window.matchMedia('(prefers-color-scheme: dark)');var a=function(){var d=m.matches;var r=document.documentElement;r.classList.toggle('dark',d);r.classList.toggle('light',!d);r.style.colorScheme=d?'dark':'light'};a();m.addEventListener('change',a)})();`
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   head: () => ({
@@ -66,7 +65,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <ScriptOnce>{systemThemeScript}</ScriptOnce>
+        <ScriptOnce>{themeScript}</ScriptOnce>
         <AmountPrivacy value={hidden}>{children}</AmountPrivacy>
         {!hidden && (
           <TanStackDevtools
