@@ -7,6 +7,7 @@ import {
   EyeOff,
   FileInput,
   FolderOpen,
+  Keyboard,
   LayoutDashboard,
   LoaderCircle,
   LogOut,
@@ -23,8 +24,11 @@ import {
   useRouter,
 } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
+import { useFormatForAria, useFormatForDisplay } from '@tanstack/react-hotkeys'
 
 import { Button } from '#/components/ui/button'
+import { Kbd } from '#/components/ui/kbd'
+import { appHotkeys } from '#/features/shortcuts/app-hotkeys'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -136,6 +140,7 @@ export function AppSidebar({
   activePlanId,
   startDialog,
   onStartDialogChange,
+  onShowShortcuts,
   user,
 }: {
   activeAccountId?: string
@@ -146,12 +151,15 @@ export function AppSidebar({
   activePlanId?: string
   startDialog: StartPlanDialog
   onStartDialogChange: (dialog: StartPlanDialog) => void
+  onShowShortcuts: () => void
   user: AccountUser
 }) {
   const navigate = useNavigate()
   const router = useRouter()
   const { setOpenMobile } = useSidebar()
   const hidden = useAmountsHidden()
+  const formatForDisplay = useFormatForDisplay()
+  const formatForAria = useFormatForAria()
   useEffect(
     () =>
       router.subscribe('onResolved', ({ hrefChanged }) => {
@@ -481,6 +489,23 @@ export function AppSidebar({
               <SidebarMenuButton onClick={() => setAmountsHidden(!hidden)}>
                 {hidden ? <Eye /> : <EyeOff />}
                 {hidden ? m.shell_show_amounts() : m.shell_hide_amounts()}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            {/* Phones and tablets without a keyboard have no use for it. */}
+            <SidebarMenuItem className="max-md:hidden">
+              <SidebarMenuButton
+                aria-keyshortcuts={formatForAria(
+                  appHotkeys['shortcuts.open'].hotkey,
+                )}
+                onClick={onShowShortcuts}
+              >
+                <Keyboard />
+                {m.shortcuts_title()}
+                {appHotkeys['shortcuts.open'].hotkey && (
+                  <Kbd className="ml-auto">
+                    {formatForDisplay(appHotkeys['shortcuts.open'].hotkey)}
+                  </Kbd>
+                )}
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

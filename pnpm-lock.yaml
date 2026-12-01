@@ -217,6 +217,9 @@ importers:
       '@tanstack/react-form':
         specifier: latest
         version: 1.33.2(@tanstack/react-start@1.169.7(esbuild@0.28.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(rolldown@1.2.0)(supports-color@7.2.0)(vite@8.1.5(@types/node@22.20.1)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.1)))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@tanstack/react-hotkeys':
+        specifier: 0.29.5
+        version: 0.29.5(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@tanstack/react-query':
         specifier: latest
         version: 5.101.4(react@19.2.8)
@@ -2852,6 +2855,10 @@ packages:
   '@tanstack/form-core@1.33.2':
     resolution: {integrity: sha512-F60zJd15bGrXKonc1kpRYnNRNfiES7F+hgvrPMrsZznPLqZtO2DIg76OU6R25kCYkqYQY5xvuKteuWcUsc587A==}
 
+  '@tanstack/hotkeys@0.40.2':
+    resolution: {integrity: sha512-ZpNJ2KXstBFZz7gCIjNsUUenYuagYyy086/5fSZneVDR2kEkRPHJlNAI3uERQfglEAkg+LaY8bhSOZMac+oixQ==}
+    engines: {node: '>=20'}
+
   '@tanstack/history@1.162.5':
     resolution: {integrity: sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA==}
     engines: {node: '>=20.19'}
@@ -2904,6 +2911,13 @@ packages:
     peerDependencies:
       '@tanstack/react-query': ^5.101.4
       react: ^18 || ^19
+
+  '@tanstack/react-hotkeys@0.29.5':
+    resolution: {integrity: sha512-i7QiK3A46xNmi/NkUB/ZAfSPTdXH9c8wBbxyw+p3Xep8+y5UIjbdwweCyc0nVqYQmVQtGQY4Y81k/aN/goqR3Q==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      react: '>=18.0.0'
+      react-dom: '>=18.0.0'
 
   '@tanstack/react-query@5.101.4':
     resolution: {integrity: sha512-yRg2pfOCxIs4ZJW3XYYHU/WgtD04FHSnfHlpRT7h7pR77hwkdRG4wxbKe4aq6P0RvXUTBSQpQeadS1SUYUe+KA==}
@@ -8192,6 +8206,8 @@ snapshots:
       '@tanstack/pacer-lite': 0.1.1
       '@tanstack/store': 0.11.0
 
+  '@tanstack/hotkeys@0.40.2': {}
+
   '@tanstack/history@1.162.5': {}
 
   '@tanstack/markdown@1.2.1(react@19.2.8)':
@@ -8236,6 +8252,12 @@ snapshots:
       '@tanstack/query-devtools': 5.101.4
       '@tanstack/react-query': 5.101.4(react@19.2.8)
       react: 19.2.8
+
+  '@tanstack/react-hotkeys@0.29.5(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+    dependencies:
+      '@tanstack/hotkeys': 0.40.2
+      react: 19.2.8
+      react-dom: 19.2.8(react@19.2.8)
 
   '@tanstack/react-query@5.101.4(react@19.2.8)':
     dependencies:

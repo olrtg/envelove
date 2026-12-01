@@ -33,6 +33,12 @@ import {
   SelectValue,
 } from '#/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
+import { Checkbox } from '#/components/ui/checkbox'
+import { Field, FieldDescription, FieldLabel } from '#/components/ui/field'
+import {
+  setSingleKeyShortcuts,
+  useSingleKeyShortcuts,
+} from '#/features/shortcuts/app-hotkeys'
 import { saveAccountLocale } from '#/lib/locale.functions'
 import { setTheme, themes, userTheme } from '#/lib/theme'
 import type { Theme } from '#/lib/theme'
@@ -92,6 +98,7 @@ function AccountSettings() {
       </header>
       <LanguageSection />
       <AppearanceSection />
+      <KeyboardSection />
       <section
         aria-labelledby="connections-title"
         className="flex flex-col gap-4"
@@ -242,6 +249,38 @@ function AppearanceSection() {
           {error}
         </p>
       )}
+    </section>
+  )
+}
+
+function KeyboardSection() {
+  const enabled = useSingleKeyShortcuts()
+  return (
+    <section aria-labelledby="keyboard-title" className="flex flex-col gap-4">
+      <div>
+        <h2 id="keyboard-title" className="font-heading text-xl font-semibold">
+          {m.shortcuts_title()}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {m.shortcuts_settings_description()}
+        </p>
+      </div>
+      <Field className="items-start" orientation="horizontal">
+        <Checkbox
+          aria-describedby="single-key-shortcuts-description"
+          checked={enabled}
+          id="single-key-shortcuts"
+          onCheckedChange={(checked) => setSingleKeyShortcuts(checked === true)}
+        />
+        <div className="flex flex-col gap-1">
+          <FieldLabel htmlFor="single-key-shortcuts">
+            {m.shortcuts_settings_single_key()}
+          </FieldLabel>
+          <FieldDescription id="single-key-shortcuts-description">
+            {m.shortcuts_settings_single_key_description()}
+          </FieldDescription>
+        </div>
+      </Field>
     </section>
   )
 }

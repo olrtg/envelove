@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useServerFn } from '@tanstack/react-start'
+import { useFormatForAria, useHotkeys } from '@tanstack/react-hotkeys'
 import { ChevronDown, X } from 'lucide-react'
 import { useIsMobile } from '#/hooks/use-mobile'
+import { appHotkeys } from '#/features/shortcuts/app-hotkeys'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -75,6 +77,25 @@ export function BulkTransactionBar({
   const transfer = rows.some((r) => r.transferId)
   const locked = rows.some((r) => r.reconciled)
   const future = rows.some((r) => r.date > today)
+  const formatForAria = useFormatForAria()
+  const ready = !busy && !dialog
+  useHotkeys([
+    {
+      hotkey: appHotkeys['register.clear-selection'],
+      callback: onClose,
+      options: { enabled: ready },
+    },
+    {
+      hotkey: appHotkeys['register.delete'],
+      callback: () => open('delete'),
+      options: { enabled: ready },
+    },
+    {
+      hotkey: appHotkeys['register.delete-alt'],
+      callback: () => open('delete'),
+      options: { enabled: ready },
+    },
+  ])
   function open(next: typeof dialog) {
     setError('')
     setValue('')
@@ -136,6 +157,13 @@ export function BulkTransactionBar({
       label: m.common_delete(),
       run: () => open('delete'),
       variant: 'destructive' as const,
+      keyShortcuts:
+        [
+          formatForAria(appHotkeys['register.delete'].hotkey),
+          formatForAria(appHotkeys['register.delete-alt'].hotkey),
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
     },
   ]
   return (
@@ -181,6 +209,9 @@ export function BulkTransactionBar({
               size="sm"
               variant={a.variant ?? 'outline'}
               disabled={busy || a.disabled}
+              aria-keyshortcuts={
+                'keyShortcuts' in a ? a.keyShortcuts : undefined
+              }
               onClick={a.run}
             >
               {a.label}
@@ -191,6 +222,9 @@ export function BulkTransactionBar({
           size="icon-sm"
           variant="ghost"
           aria-label={m.transactions_bulk_clear_selection()}
+          aria-keyshortcuts={formatForAria(
+            appHotkeys['register.clear-selection'].hotkey,
+          )}
           disabled={busy}
           onClick={onClose}
         >

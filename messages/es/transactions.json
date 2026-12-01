@@ -12,7 +12,6 @@
   "transactions_uncleared_balance": "Saldo no compensado",
   "transactions_working_balance": "Saldo actual",
   "transactions_add": "Agregar transacción",
-  "transactions_add_shortcut": "Agregar transacción (Shift+N)",
   "transactions_search": "Buscar transacciones",
   "transactions_view_all": "Ver todas",
   "transactions_hide_reconciled": "Ocultar conciliadas",

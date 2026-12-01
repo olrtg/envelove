@@ -1,11 +1,13 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { useFormatForAria, useHotkeys } from '@tanstack/react-hotkeys'
 import { Redo2, Undo2 } from 'lucide-react'
 import { Toaster, toast } from 'sonner'
 import { Button } from '#/components/ui/button'
 import { useAmountsHidden } from '#/hooks/use-amount-privacy'
 import { formatCurrencyForCountry } from '#/lib/country-profiles'
+import { appHotkeys } from '#/features/shortcuts/app-hotkeys'
 import { m } from '#/paraglide/messages'
 import type { HistoryReceipt, HistorySummary } from './history.schemas'
 import { reverseSavedAction } from './history.functions'
@@ -211,27 +213,24 @@ export function HistoryControls({ planId }: { planId?: string }) {
       )
     }
   }
-  useEffect(() => {
-    const keydown = (event: KeyboardEvent) => {
-      const target = event.target
-      if (
-        target instanceof Element &&
-        target.closest(
-          'input, textarea, [contenteditable]:not([contenteditable="false"]), [role="textbox"]',
-        )
-      )
-        return
-      if ((!event.metaKey && !event.ctrlKey) || event.altKey || event.repeat)
-        return
-      const key = event.key.toLowerCase()
-      if (key === 'z' || (key === 'y' && event.ctrlKey)) {
-        event.preventDefault()
-        void reverse(event.shiftKey || key === 'y' ? 'redo' : 'undo')
-      }
-    }
-    window.addEventListener('keydown', keydown)
-    return () => window.removeEventListener('keydown', keydown)
-  })
+  const formatForAria = useFormatForAria()
+  useHotkeys(
+    [
+      {
+        hotkey: appHotkeys['history.undo'],
+        callback: () => void reverse('undo'),
+      },
+      {
+        hotkey: appHotkeys['history.redo'],
+        callback: () => void reverse('redo'),
+      },
+      {
+        hotkey: appHotkeys['history.redo-alt'],
+        callback: () => void reverse('redo'),
+      },
+    ],
+    { enabled: Boolean(planId) },
+  )
   useEffect(() => () => clearHistory(), [])
   const blocked = historyBusy() || Boolean(pendingRetry())
   return (
@@ -248,7 +247,7 @@ export function HistoryControls({ planId }: { planId?: string }) {
             disabled={blocked || !stack?.undo.length}
             onClick={() => void reverse('undo')}
             title={hidden ? undefined : describeTop(stack?.undo)}
-            aria-keyshortcuts="Control+z Meta+z"
+            aria-keyshortcuts={formatForAria(appHotkeys['history.undo'].hotkey)}
           >
             <Undo2 data-icon="inline-start" />
             {m.common_undo()}
@@ -259,7 +258,14 @@ export function HistoryControls({ planId }: { planId?: string }) {
             disabled={blocked || !stack?.redo.length}
             onClick={() => void reverse('redo')}
             title={hidden ? undefined : describeTop(stack?.redo)}
-            aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y"
+            aria-keyshortcuts={
+              [
+                formatForAria(appHotkeys['history.redo'].hotkey),
+                formatForAria(appHotkeys['history.redo-alt'].hotkey),
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
           >
             <Redo2 data-icon="inline-start" />
             {m.common_redo()}

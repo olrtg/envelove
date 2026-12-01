@@ -12,7 +12,6 @@
   "transactions_uncleared_balance": "Uncleared Balance",
   "transactions_working_balance": "Working Balance",
   "transactions_add": "Add Transaction",
-  "transactions_add_shortcut": "Add Transaction (Shift+N)",
   "transactions_search": "Search transactions",
   "transactions_view_all": "View All",
   "transactions_hide_reconciled": "Hide Reconciled",

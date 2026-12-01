@@ -9,6 +9,12 @@ import {
 } from 'react'
 import { format, parseISO } from 'date-fns'
 import {
+  useFormatForAria,
+  useFormatForDisplay,
+  useHotkey,
+  useHotkeys,
+} from '@tanstack/react-hotkeys'
+import {
   CalendarDays,
   LockKeyhole,
   Check,
@@ -41,6 +47,7 @@ import {
 import { Button } from '#/components/ui/button'
 import { Checkbox } from '#/components/ui/checkbox'
 import { useRowSelection } from '#/hooks/use-row-selection'
+import { appHotkeys } from '#/features/shortcuts/app-hotkeys'
 import { BulkTransactionBar } from './bulk-transaction-bar'
 import { Calendar } from '#/components/ui/calendar'
 import {
@@ -503,29 +510,23 @@ export function TransactionRegister({
     setClosedDraft(null)
   }, [closedDraft])
 
-  useEffect(() => {
-    if (!canCreate || draft || deleteTarget || confirmingUnlink) return
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (
-        event.key !== 'N' ||
-        !event.shiftKey ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.repeat ||
-        isEditableTarget(event.target)
-      ) {
-        return
-      }
-
-      event.preventDefault()
-      startCreate()
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  })
+  const searchRef = useRef<HTMLInputElement>(null)
+  const formatForDisplay = useFormatForDisplay()
+  const formatForAria = useFormatForAria()
+  useHotkeys([
+    {
+      hotkey: appHotkeys['register.add'],
+      callback: startCreate,
+      options: {
+        enabled: canCreate && !draft && !deleteTarget && !confirmingUnlink,
+      },
+    },
+    {
+      hotkey: appHotkeys['register.search'],
+      callback: () => searchRef.current?.focus(),
+      options: { enabled: !draft },
+    },
+  ])
 
   function startCreate() {
     if (amountsHidden) return
@@ -918,10 +919,16 @@ export function TransactionRegister({
               variant="ghost"
               className="text-primary"
               disabled={amountsHidden || draft !== null}
-              aria-keyshortcuts="Shift+N"
+              aria-keyshortcuts={formatForAria(
+                appHotkeys['register.add'].hotkey,
+              )}
               onClick={startCreate}
               ref={addButtonRef}
-              title={m.transactions_add_shortcut()}
+              title={
+                appHotkeys['register.add'].hotkey
+                  ? `${m.transactions_add()} (${formatForDisplay(appHotkeys['register.add'].hotkey)})`
+                  : undefined
+              }
               type="button"
             >
               <Plus data-icon="inline-start" />
@@ -930,6 +937,10 @@ export function TransactionRegister({
           )}
           <Input
             type="search"
+            ref={searchRef}
+            aria-keyshortcuts={formatForAria(
+              appHotkeys['register.search'].hotkey,
+            )}
             aria-label={m.transactions_search()}
             placeholder={m.transactions_search()}
             maxLength={200}
@@ -1217,16 +1228,6 @@ export function TransactionRegister({
   )
 }
 
-function isEditableTarget(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.closest(
-        'input, textarea, select, [role="dialog"], [role="alertdialog"], [role="menu"]',
-      ) !== null)
-  )
-}
-
 function RegisterBalance({
   amount,
   label,
@@ -1322,6 +1323,14 @@ function TransactionTable({
     : transactions.filter((t) => !transactionIsReadOnly(t))
   const { ids, selected, allSelected, selectAll, toggle, clear } =
     useRowSelection(selectable)
+  useHotkey(
+    appHotkeys['register.select-all'],
+    () => {
+      // selectAll toggles, and the shortcut only ever selects.
+      if (!allSelected) selectAll()
+    },
+    { enabled: selectable.length > 0 },
+  )
   return (
     // Fixed column widths keep the columns still when a draft row opens.
     <>

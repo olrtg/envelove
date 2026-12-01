@@ -22,7 +22,8 @@
       "./messages/{locale}/transactions.json",
       "./messages/{locale}/payees.json",
       "./messages/{locale}/reports.json",
-      "./messages/{locale}/chat.json"
+      "./messages/{locale}/chat.json",
+      "./messages/{locale}/shortcuts.json"
     ]
   }
 }

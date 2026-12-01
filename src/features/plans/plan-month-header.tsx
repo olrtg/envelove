@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { useFormatForAria, useHotkeys } from '@tanstack/react-hotkeys'
 
 import { Button } from '#/components/ui/button'
 import {
@@ -14,6 +15,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '#/components/ui/tooltip'
+import { appHotkeys } from '#/features/shortcuts/app-hotkeys'
 import { cn } from '#/lib/utils'
 
 import {
@@ -41,14 +43,39 @@ export function PlanMonthHeader({
   today: string
 }) {
   const currentMonth = monthOfDate(today)
+  const previous = addMonths(month, -1)
+  const next = addMonths(month, 1)
+  const hasPrevious = isPlanMonthInBounds(previous, bounds)
+  const hasNext = isPlanMonthInBounds(next, bounds)
+  const navigate = useNavigate()
+  const formatForAria = useFormatForAria()
+  const go = (target: PlanMonth) =>
+    void navigate({
+      to: '/plans/$planId',
+      params: { planId },
+      search: { month: target },
+    })
+  useHotkeys([
+    {
+      hotkey: appHotkeys['plan.previous-month'],
+      callback: () => go(previous),
+      options: { enabled: hasPrevious },
+    },
+    {
+      hotkey: appHotkeys['plan.next-month'],
+      callback: () => go(next),
+      options: { enabled: hasNext },
+    },
+  ])
 
   return (
     <div className="flex items-center gap-2">
       <MonthLink
         className="rounded-full"
-        disabled={!isPlanMonthInBounds(addMonths(month, -1), bounds)}
+        disabled={!hasPrevious}
+        keyShortcuts={formatForAria(appHotkeys['plan.previous-month'].hotkey)}
         label={m.plans_previous_month()}
-        month={addMonths(month, -1)}
+        month={previous}
         planId={planId}
         size="icon-sm"
         variant="outline"
@@ -63,10 +90,11 @@ export function PlanMonthHeader({
       />
       <MonthLink
         className="rounded-full"
-        disabled={!isPlanMonthInBounds(addMonths(month, 1), bounds)}
+        disabled={!hasNext}
         disabledReason={m.plans_next_month_disabled()}
+        keyShortcuts={formatForAria(appHotkeys['plan.next-month'].hotkey)}
         label={m.plans_next_month()}
-        month={addMonths(month, 1)}
+        month={next}
         planId={planId}
         size="icon-sm"
         variant="outline"
@@ -183,6 +211,7 @@ function MonthLink({
   current = false,
   disabled = false,
   disabledReason,
+  keyShortcuts,
   label,
   month,
   onNavigate,
@@ -195,6 +224,7 @@ function MonthLink({
   current?: boolean
   disabled?: boolean
   disabledReason?: string
+  keyShortcuts?: string
   label: string
   month: PlanMonth
   onNavigate?: () => void
@@ -242,6 +272,7 @@ function MonthLink({
     <Button asChild className={className} size={size} variant={variant}>
       <Link
         aria-current={current ? 'date' : undefined}
+        aria-keyshortcuts={keyShortcuts}
         aria-label={label}
         onClick={onNavigate}
         params={{ planId }}
