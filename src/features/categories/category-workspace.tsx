@@ -1069,7 +1069,15 @@ function CategoryRow({
           <CategoryFunding category={category} currency={currency} />
         </Button>
       )}
-      <RowActionsMenu label={m.categories_actions_for({ name: category.name })}>
+      <RowActionsMenu
+        label={m.categories_actions_for({ name: category.name })}
+        // Move focus to the rename field instead of back to the menu trigger.
+        onCloseAutoFocus={(event) => {
+          if (!renaming) return
+          event.preventDefault()
+          categoryElementRef.current?.querySelector('input')?.focus()
+        }}
+      >
         {!category.internal && (
           <DropdownMenuItem onSelect={() => setRenaming(true)}>
             {m.common_rename()}
@@ -1293,9 +1301,11 @@ function withAmounts(
 function RowActionsMenu({
   children,
   label,
+  onCloseAutoFocus,
 }: {
   children: ReactNode
   label: string
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   return (
     <DropdownMenu>
@@ -1311,7 +1321,11 @@ function RowActionsMenu({
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
+      <DropdownMenuContent
+        align="end"
+        className="w-40"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -1646,6 +1660,7 @@ function InlineNameCell({
             if (!ignoreBlurRef.current) void save()
           }}
           onChange={(event) => setDraft(event.target.value)}
+          onFocus={(event) => event.currentTarget.select()}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault()
