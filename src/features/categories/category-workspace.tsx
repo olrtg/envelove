@@ -462,7 +462,7 @@ export function CategoryWorkspace({
           </div>
           <div className="overflow-x-auto rounded-xl border bg-background">
             <div className="md:min-w-[39rem]">
-              <div className="flex items-center border-b bg-muted/30 py-2 pl-4 pr-3 text-xs font-medium uppercase tracking-wide text-muted-foreground md:pl-12">
+              <div className="flex items-center border-b bg-muted/30 py-2 pl-4 pr-3 text-xs font-medium uppercase tracking-wide text-muted-foreground md:pl-7">
                 <span className="flex-1">{m.categories_category()}</span>
                 <Select value={phoneColumn} onValueChange={setPhoneColumn}>
                   <SelectTrigger
@@ -597,7 +597,7 @@ export function CategoryWorkspace({
                             sourceId={source.id}
                           />
                         ) : (
-                          <div className="flex min-h-11 items-center rounded-lg border bg-background py-1 pl-12 pr-3 text-foreground shadow-lg">
+                          <div className="flex min-h-11 items-center rounded-lg border bg-background py-1 pl-7 pr-3 text-foreground shadow-lg">
                             <span className="flex size-7 shrink-0 items-center justify-center text-muted-foreground">
                               <GripVertical className="size-4" />
                             </span>
@@ -898,7 +898,7 @@ function SortableCategoryGroup({
         ))}
 
         {categoryDraftGroupId === group.id && (
-          <div className="flex min-h-11 items-center border-b py-1 pl-12 pr-3">
+          <div className="flex min-h-11 items-center border-b py-1 pl-7 pr-3">
             <InlineNameCell
               editingInitially
               label={m.categories_new_category_name()}
@@ -960,7 +960,7 @@ function GroupDragOverlay({
       {!collapsed &&
         group.categories.map((category) => (
           <div
-            className="flex min-h-11 items-center border-t py-1 pl-12 pr-3"
+            className="flex min-h-11 items-center border-t py-1 pl-7 pr-3"
             key={category.id}
           >
             <span className="flex size-7 shrink-0 items-center justify-center text-muted-foreground">
@@ -1024,7 +1024,7 @@ function CategoryRow({
   return (
     <div
       className={cn(
-        'flex min-h-11 items-center border-b py-1 pl-2 pr-3 transition-colors md:pl-12',
+        'flex min-h-11 items-center border-b py-1 pl-2 pr-3 transition-colors md:pl-7',
         selected && 'bg-primary/10',
         sortable.isDragging && 'opacity-40',
         sortable.isDropTarget && 'bg-accent/60',
@@ -1152,7 +1152,7 @@ function HiddenCategoriesSection({
       <CollapsibleContent data-assigned-scope>
         {categories.map(({ category, group }) => (
           <div
-            className="flex min-h-11 items-center border-b py-1 pl-12 pr-3"
+            className="flex min-h-11 items-center border-b py-1 pl-7 pr-3"
             key={category.id}
           >
             {category.internal ? (
