@@ -29,6 +29,7 @@ const { db } = await import('#/db')
 const {
   accounts,
   categories,
+  categoryAssignments,
   categoryGroups,
   payees,
   plans,
@@ -41,6 +42,7 @@ const {
   deleteOwnedCategory,
   deleteOwnedCategoryGroup,
   findCategoryActivityByPlanOwner,
+  findCreditPaymentActivityByPlanOwner,
   findCategoryHierarchyByPlanOwner,
   insertOwnedCategory,
   moveOwnedCategory,
@@ -787,3 +789,117 @@ function applyMigration(database: Database.Database, migrationFile: string) {
     if (statement.trim()) database.exec(statement)
   }
 }
+
+test('a cash or card loan payment spends from its paired Category, and deleting that Category moves the pairing', async () => {
+  db.insert(categories)
+    .values([
+      { id: 'car', categoryGroupId: 'wants', name: 'Car', position: 9 },
+      { id: 'car-new', categoryGroupId: 'wants', name: 'Car 2', position: 10 },
+    ])
+    .run()
+  db.insert(accounts)
+    .values({
+      id: 'car-loan',
+      planId: 'plan',
+      name: 'Car Loan',
+      type: 'auto_loan',
+      pairedCategoryId: 'car',
+    })
+    .run()
+  // As in YNAB, a card payment is Credit Spending from the paired Category.
+  for (const [id, accountId, amount, date] of [
+    ['car-pay', 'open-account', 7_000, '2026-10-05'],
+    ['car-card', 'credit-account', 3_000, '2026-10-06'],
+  ] as const) {
+    db.insert(transfers).values({ id, planId: 'plan' }).run()
+    db.insert(transactions)
+      .values([
+        {
+          id: `${id}-out`,
+          transferId: id,
+          date,
+          cleared: true,
+          accountId,
+          transferSide: 'outflow',
+          amount: -amount,
+        },
+        {
+          id: `${id}-in`,
+          transferId: id,
+          date,
+          cleared: true,
+          accountId: 'car-loan',
+          transferSide: 'inflow',
+          amount,
+        },
+      ])
+      .run()
+  }
+  const month = '2026-10' as PlanMonth
+  db.insert(categoryAssignments)
+    .values({ categoryId: 'car', month, amount: 10_000 })
+    .run()
+  const visaPayment = () =>
+    findCreditPaymentActivityByPlanOwner({
+      planId: 'plan',
+      ownerId: 'category-user',
+      month,
+      today,
+      categoryId: 'visa-payment',
+    })
+  const car = async () =>
+    (await findCategoryHierarchyByPlanOwner({
+      planId: 'plan',
+      ownerId: 'category-user',
+      month,
+      today,
+    }))!.groups
+      .flatMap((g) => g.categories)
+      .find((c) => c.id === 'car-new' || c.id === 'car')!
+  const before = await car()
+  assert.equal(before.activity, -10_000)
+  assert.equal(before.available, 0)
+  assert.equal(before.loan?.name, 'Car Loan')
+  assert.equal(before.transactionCount, 2)
+  const visa = (await visaPayment())!
+  assert.equal(visa.summary.spending, -3_000)
+  assert.equal(visa.summary.fundedSpending, 3_000)
+  assert.equal(
+    visa.transactions.find((t) => t.id === 'car-card-out')?.categoryName,
+    'Wants: Car',
+  )
+  assert.deepEqual(
+    (
+      await findCategoryActivityByPlanOwner({
+        planId: 'plan',
+        ownerId: 'category-user',
+        month,
+        today,
+        source: { kind: 'category', id: 'car' },
+      })
+    )?.map((t) => [t.id, t.amount]),
+    [
+      ['car-card-out', -3_000],
+      ['car-pay-out', -7_000],
+    ],
+  )
+  assert.deepEqual(
+    deleteOwnedCategory({
+      id: 'car',
+      ownerId: 'category-user',
+      targetCategoryId: null,
+    }),
+    { status: 'target_required' },
+  )
+  assert.deepEqual(
+    deleteOwnedCategory({
+      id: 'car',
+      ownerId: 'category-user',
+      targetCategoryId: 'car-new',
+    }),
+    { status: 'ok', transactionCount: 2 },
+  )
+  const moved = await car()
+  assert.equal(moved.id, 'car-new')
+  assert.equal(moved.activity, -10_000)
+})

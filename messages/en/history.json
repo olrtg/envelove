@@ -63,5 +63,6 @@
         "countPlural=other": "updated {count} Transactions"
       }
     }
-  ]
+  ],
+  "history_pair_loan": "Change the loan paired with a category"
 }

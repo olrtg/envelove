@@ -5,6 +5,7 @@ import {
   eq,
   gt,
   inArray,
+  isNotNull,
   lte,
   ne,
   not,
@@ -38,6 +39,7 @@ const accountTypesIn = (group: AccountGroup) =>
   )
 const creditAccountTypes = accountTypesIn('credit')
 export const cashAccountTypes = accountTypesIn('cash')
+export const loanAccountTypes = accountTypesIn('loans')
 
 export const counterpart = alias(transactions, 'counterpart')
 export const counterpartAccount = alias(accounts, 'counterpart_account')
@@ -62,6 +64,25 @@ export function countsTowardActivity(month: PlanMonth, today: string) {
   )
 }
 
+// A Transfer from a Cash or Credit Account to a loan pays the loan from the
+// loan's paired Category, the way a categorized loan payment does in YNAB.
+const toPairedLoan = and(
+  inArray(counterpartAccount.type, loanAccountTypes),
+  isNotNull(counterpartAccount.pairedCategoryId),
+)
+export const pairedLoanPayment = and(
+  inArray(accounts.type, [...cashAccountTypes, ...creditAccountTypes]),
+  toPairedLoan,
+)
+const cashLoanPayment = and(
+  inArray(accounts.type, cashAccountTypes),
+  toPairedLoan,
+)
+// On a card, a loan payment is spending from the loan's paired Category.
+export const pairedLoanCategoryId = sql<
+  string | null
+>`case when ${toPairedLoan} then ${counterpartAccount.pairedCategoryId} end`
+
 // Classifies a Credit Account Transaction by its Category, or by the Account a
 // Transfer came from.
 export function cardTransactionKind({
@@ -71,6 +92,7 @@ export function cardTransactionKind({
   reconciliationAdjustment,
   startingBalance,
   fromCash,
+  loanCategoryId,
 }: {
   amount: number
   categoryId: string | null
@@ -78,10 +100,12 @@ export function cardTransactionKind({
   reconciliationAdjustment?: boolean
   startingBalance?: boolean
   fromCash: boolean
+  loanCategoryId: string | null
 }): CardTransactionKind {
   if (categoryKind === 'ordinary' && categoryId) {
     return { kind: 'category', categoryId }
   }
+  if (loanCategoryId) return { kind: 'category', categoryId: loanCategoryId }
   if (categoryKind === 'ready_to_assign' && reconciliationAdjustment)
     return { kind: 'reconciliation_adjustment' }
   if (categoryKind === 'ready_to_assign' && startingBalance)
@@ -111,7 +135,13 @@ export function findPlanMonthBudget({
     eq(accounts.planId, planId),
     lte(transactions.date, activityCutoff(month, today)),
   )
-  const [activityRows, cardRows, assignmentRows, paymentCategoryRows] = [
+  const [
+    activityRows,
+    loanPaymentRows,
+    cardRows,
+    assignmentRows,
+    paymentCategoryRows,
+  ] = [
     db
       .select({
         categoryId: sql<string>`${transactions.categoryId}`,
@@ -133,6 +163,22 @@ export function findPlanMonthBudget({
       )
       .groupBy(transactions.categoryId, activityMonth)
       .all(),
+    db
+      .select({
+        categoryId: sql<string>`${counterpartAccount.pairedCategoryId}`,
+        month: activityMonth,
+        amount: sql<number>`sum(${transactions.amount})`.mapWith(Number),
+      })
+      .from(transactions)
+      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+      .innerJoin(counterpart, counterpartOn)
+      .innerJoin(
+        counterpartAccount,
+        eq(counterpart.accountId, counterpartAccount.id),
+      )
+      .where(and(inPlanThroughMonth, cashLoanPayment))
+      .groupBy(counterpartAccount.pairedCategoryId, activityMonth)
+      .all(),
     // Card balances depend on order, so card Transactions come one by one.
     db
       .select({
@@ -147,6 +193,7 @@ export function findPlanMonthBudget({
           sql<boolean>`coalesce(${inArray(counterpartAccount.type, cashAccountTypes)}, 0)`.mapWith(
             Boolean,
           ),
+        loanCategoryId: pairedLoanCategoryId,
       })
       .from(transactions)
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
@@ -219,6 +266,9 @@ export function findPlanMonthBudget({
     } else {
       inputFor(row.categoryId, row.month).cashActivity += row.amount
     }
+  }
+  for (const row of loanPaymentRows) {
+    inputFor(row.categoryId, row.month).cashActivity += row.amount
   }
   for (const row of assignmentRows) {
     inputFor(row.categoryId, row.month).assigned = row.amount

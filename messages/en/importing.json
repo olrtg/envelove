@@ -32,7 +32,7 @@
   "importing_country_placeholder": "Choose a country for number formatting",
   "importing_no_conversion": "All amounts stay in {currency}. No conversion is applied.",
   "importing_what_changes": "What changes",
-  "importing_not_imported": "Bank connections, flags, notes outside the register, loan settings, approval status and payee rules are not imported.",
+  "importing_not_imported": "Bank connections, flags, notes outside the register, loan escrow amounts, approval status and payee rules are not imported.",
   "importing_zip_only_note": "ZIP only: balances are calculated from register rows. Split lines stay separate; only unique mirrored transfers are linked. Targets, unused payees, accounts absent from both files, closed status and recurring schedules are not restored.",
   "importing_change_zip_settings": "Change ZIP settings",
   "importing_failed_hidden": "Import failed. Show amounts to see the details.",
@@ -112,5 +112,6 @@
     }
   ],
   "importing_scheduled_skipped": "Scheduled transactions skipped: {count}.",
-  "importing_too_precise": "This plan contains amounts more precise than Envelove supports for {currency}. Nothing was rounded or imported."
+  "importing_too_precise": "This plan contains amounts more precise than Envelove supports for {currency}. Nothing was rounded or imported.",
+  "importing_loan_paired": "{group}: {category} pays {loan} and keeps its monthly loan target."
 }

@@ -30,15 +30,28 @@ export const listAccountsSchema = accountPlanIdSchema.extend({
   today: transactionDateSchema,
 })
 
+// Loan details: thousandths of a percent and milliunits, as YNAB stores them.
+const loanDetails = {
+  interestRate: z.number().int().min(0).max(100_000).nullable().optional(),
+  minimumPayment: z.number().int().safe().positive().nullable().optional(),
+}
+
 export const createAccountSchema = accountPlanIdSchema.extend({
   name: z.string().trim().min(1).max(80),
   type: accountTypeSchema,
   startingBalance: z.number().int().safe().optional(),
   timeZone: z.string().min(1).max(100).optional(),
+  ...loanDetails,
 })
 
 export const updateAccountSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(80),
   closed: z.boolean(),
+  ...loanDetails,
+})
+
+export const pairLoanSchema = z.object({
+  categoryId: z.string().min(1),
+  accountId: z.string().min(1).nullable(),
 })

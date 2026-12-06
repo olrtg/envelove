@@ -81,8 +81,13 @@ function load(id: string) {
         image.reconciled ??= 0
         image.reconciliation_adjustment ??= 0
         image.starting_balance ??= 0
-      } else if (change.table === 'accounts') image.last_reconciled_at ??= null
-      else if (change.table === 'plans') image.hide_after_reconciliation ??= 1
+        image.interest_charge ??= 0
+      } else if (change.table === 'accounts') {
+        image.last_reconciled_at ??= null
+        image.interest_rate ??= null
+        image.minimum_payment ??= null
+        image.paired_category_id ??= null
+      } else if (change.table === 'plans') image.hide_after_reconciliation ??= 1
       else if (change.table === 'categories') {
         image.target ??= null
         image.snoozed_months ??= null

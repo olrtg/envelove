@@ -108,15 +108,24 @@ function bucket(byGroup: boolean) {
 
 // Both the totals and the drilldown use the same eligibility rules. Excluding
 // an account from the view does not turn a budget-to-budget transfer into spending.
+const payingTypes = accountTypes.filter((type) =>
+  ['cash', 'credit'].includes(accountTypeDetails[type].group),
+)
+const loanTypes = accountTypes.filter(
+  (type) => accountTypeDetails[type].group === 'loans',
+)
+// A cash or card payment to a loan is spending from the loan's paired Category.
+const pairedCategoryId = sql`(select oa.paired_category_id from transactions other join accounts oa on oa.id=other.account_id
+  where other.transfer_id=t.transfer_id and other.id!=t.id and oa.plan_id=a.plan_id and oa.type in ${loanTypes} and a.type in ${payingTypes})`
 function spendingSource(ownerId: string, r: Spending) {
   return sql`from transactions t join accounts a on a.id=t.account_id join plans p on p.id=a.plan_id
-    left join categories c on c.id=t.category_id
+    left join categories c on c.id=coalesce(t.category_id,${pairedCategoryId})
     left join category_groups g on g.id=c.category_group_id and g.plan_id=a.plan_id
     where ${scope(ownerId, r)} and t.date>=${firstDayOfMonth(r.from)} and not t.starting_balance
     and a.type in ${eligible} and (t.transfer_id is null or exists (
       select 1 from transactions other join accounts oa on oa.id=other.account_id
       where other.transfer_id=t.transfer_id and other.id!=t.id and oa.plan_id=a.plan_id and oa.type not in ${eligible}))
-    and ((c.kind='ordinary' and g.id is not null) or (t.category_id is null and t.amount<0))
+    and ((c.kind='ordinary' and g.id is not null) or (c.id is null and t.amount<0))
     and ${categoryId} not in (select value from json_each(${JSON.stringify(r.excludedCategories)}))`
 }
 

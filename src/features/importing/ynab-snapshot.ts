@@ -54,6 +54,9 @@ const snapshot = z.object({
         balance: number,
         cleared_balance: number,
         last_reconciled_at: z.iso.datetime({ offset: true }).nullish(),
+        // Keyed by the month each value took effect.
+        debt_interest_rates: z.record(z.string(), number).nullish(),
+        debt_minimum_payments: z.record(z.string(), number).nullish(),
       }),
     )
     .max(512),
@@ -139,6 +142,13 @@ function readTarget(c: z.infer<typeof category>) {
   return result.success ? result.data : m.importing_target_invalid()
 }
 
+// The value in effect now: the one from the latest month. Zero means unset.
+function latest(values: Record<string, number> | null | undefined) {
+  const months = Object.keys(values ?? {}).sort()
+  const value = months.length ? values![months.at(-1)!] : 0
+  return value > 0 ? value : null
+}
+
 // Full snapshots can mark even user-created groups as internal.
 function groupKind(g: { name: string }) {
   if (g.name === 'Hidden Categories') return 'hidden'
@@ -208,12 +218,16 @@ export function prepareYnabSnapshot(content: string) {
     )
     if (!type.success)
       throw new Error(m.importing_unsupported_account_type({ type: a.type }))
+    const loan = accountTypeDetails[type.data].group === 'loans'
+    const rate = loan ? latest(a.debt_interest_rates) : null
     return {
       id: lookup(accountIds, a.id),
       planId,
       name: a.name,
       type: type.data,
       closed: a.closed,
+      interestRate: rate !== null && rate <= 100_000 ? rate : null,
+      minimumPayment: loan ? latest(a.debt_minimum_payments) : null,
       lastReconciledAt: a.last_reconciled_at
         ? new Date(a.last_reconciled_at)
         : null,
@@ -289,6 +303,30 @@ export function prepareYnabSnapshot(content: string) {
       creditAccountId: a.id,
       position: categories.length,
     })
+  // YNAB pairs a loan with the Category its cash payments come out of.
+  const accountTypes = new Map(accounts.map((a) => [a.id, a.type]))
+  const groupOf = (ynabId: string | undefined) => {
+    const type = ynabId && accountTypes.get(accountIds.get(ynabId) ?? '')
+    return type ? accountTypeDetails[type].group : null
+  }
+  const loanPayments = new Map<string, Map<string, number>>()
+  for (const t of active(p.transactions))
+    if (
+      t.category_id &&
+      t.transfer_account_id &&
+      groupOf(t.account_id) === 'cash' &&
+      groupOf(t.transfer_account_id) === 'loans'
+    ) {
+      const counts = loanPayments.get(t.transfer_account_id) ?? new Map()
+      counts.set(t.category_id, (counts.get(t.category_id) ?? 0) + 1)
+      loanPayments.set(t.transfer_account_id, counts)
+    }
+  const loanFor = new Map<string, string>()
+  for (const [loan, counts] of loanPayments) {
+    const [paidFrom] = [...counts].sort((a, b) => b[1] - a[1])[0]
+    if (!loanFor.has(paidFrom)) loanFor.set(paidFrom, loan)
+  }
+  const loanPairs: Array<{ accountId: string; categoryId: string }> = []
   const owningGroups = new Set(catRows.map(owningGroupId))
   for (const g of groupRows) {
     const kind = groupKind(g)
@@ -350,9 +388,27 @@ export function prepareYnabSnapshot(content: string) {
             reason: result,
           }),
         )
+      const loan = loanFor.get(c.id)
+      if (loan) {
+        const accountId = lookup(accountIds, loan)
+        loanPairs.push({ accountId, categoryId: lookup(catIds, c.id) })
+        paymentFor.set(c.id, accountId)
+        const account = accounts.find((a) => a.id === accountId)!
+        // YNAB clears the loan's payment once its target holds it.
+        account.minimumPayment ??=
+          c.goal_type === 'DEBT' && target ? target.amount : null
+        if (target)
+          warnings.push(
+            m.importing_loan_paired({
+              group: group.name,
+              category: c.name,
+              loan: account.name,
+            }),
+          )
+      }
       if (target) {
         targets++
-        if (c.goal_type === 'DEBT')
+        if (c.goal_type === 'DEBT' && !loan)
           warnings.push(
             m.importing_debt_target({ group: group.name, category: c.name }),
           )
@@ -507,6 +563,11 @@ export function prepareYnabSnapshot(content: string) {
   const currency = p.currency_format.iso_code
   if (
     transactions.some((t) => !amountMatchesCurrency(t.amount, currency)) ||
+    accounts.some(
+      (a) =>
+        a.minimumPayment != null &&
+        !amountMatchesCurrency(a.minimumPayment, currency),
+    ) ||
     assignments.some((a) => !amountMatchesCurrency(a.amount, currency)) ||
     categories.some(
       (c) => c.target && !amountMatchesCurrency(c.target.amount, currency),
@@ -530,6 +591,7 @@ export function prepareYnabSnapshot(content: string) {
     firstMonth: p.first_month,
     summary,
     accounts,
+    loanPairs,
     payees: [...payees.values()],
     groups,
     categories,

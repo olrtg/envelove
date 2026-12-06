@@ -6,10 +6,12 @@ import {
   eq,
   gt,
   inArray,
+  isNotNull,
   max,
   ne,
   sql,
 } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/sqlite-core'
 
 import { db } from '#/db'
 import {
@@ -29,6 +31,8 @@ import {
   counterpartOn,
   countsTowardActivity,
   findPlanMonthBudget,
+  pairedLoanCategoryId,
+  pairedLoanPayment,
   setOwnedCategoryAssigned,
 } from '#/features/budget/budget.server'
 import type { PlanMonth } from '#/features/plans/plan-month'
@@ -40,6 +44,9 @@ import {
 import { sumVisibleAmounts } from './category-activity'
 import { targetProgress } from './category-target'
 import type { TargetChange } from './category.schemas'
+
+const loanCategories = alias(categories, 'loan_category')
+const loanGroups = alias(categoryGroups, 'loan_category_group')
 
 export type DeleteCategoryResult =
   | { status: 'ok'; transactionCount: number }
@@ -188,6 +195,32 @@ export async function findCategoryHierarchyByPlanOwner({
     .groupBy(categories.id)
     .orderBy(asc(categories.position), asc(categories.createdAt))
 
+  const loans = new Map(
+    (
+      await db
+        .select({
+          id: accounts.id,
+          name: accounts.name,
+          closed: accounts.closed,
+          categoryId: sql<string>`${accounts.pairedCategoryId}`,
+          interestRate: accounts.interestRate,
+          minimumPayment: accounts.minimumPayment,
+          // Owed money is positive here.
+          balance: sql<number>`-coalesce(sum(case when ${transactions.date} <= ${today} then ${transactions.amount} end), 0)`,
+          payments: sql<number>`count(${transactions.transferId})`,
+        })
+        .from(accounts)
+        .leftJoin(transactions, eq(transactions.accountId, accounts.id))
+        .where(
+          and(
+            eq(accounts.planId, planId),
+            isNotNull(accounts.pairedCategoryId),
+          ),
+        )
+        .groupBy(accounts.id)
+    ).map(({ categoryId, ...loan }) => [categoryId, loan]),
+  )
+
   const budget = findPlanMonthBudget({
     planId,
     month,
@@ -212,6 +245,10 @@ export async function findCategoryHierarchyByPlanOwner({
               )
             : null,
           ...(budget.categories.get(category.id) ?? emptyCategoryBudget),
+          // A deleted Category's loan payments move with its Transactions.
+          transactionCount:
+            category.transactionCount + (loans.get(category.id)?.payments ?? 0),
+          loan: loans.get(category.id) ?? null,
           internal: category.kind !== 'ordinary',
         }))
       return {
@@ -257,7 +294,7 @@ export async function findCategoryActivityByPlanOwner({
     desc(transactions.createdAt),
     desc(transactions.id),
   ]
-  const [categorized, payments] = await Promise.all([
+  const [categorized, payments, loanPayments] = await Promise.all([
     db
       .select({
         id: transactions.id,
@@ -318,11 +355,49 @@ export async function findCategoryActivityByPlanOwner({
         ),
       )
       .orderBy(...order),
+    // Loan payments come out of the loan's paired Category.
+    db
+      .select({
+        id: transactions.id,
+        accountId: transactions.accountId,
+        accountName: accounts.name,
+        date: transactions.date,
+        payeeName: sql<string>`'To/From ' || ${counterpartAccount.name}`,
+        memo: transactions.memo,
+        amount: transactions.amount,
+      })
+      .from(transactions)
+      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+      .innerJoin(counterpart, counterpartOn)
+      .innerJoin(
+        counterpartAccount,
+        eq(counterpart.accountId, counterpartAccount.id),
+      )
+      .innerJoin(
+        categories,
+        eq(categories.id, counterpartAccount.pairedCategoryId),
+      )
+      .innerJoin(
+        categoryGroups,
+        eq(categories.categoryGroupId, categoryGroups.id),
+      )
+      .where(
+        and(
+          eq(categoryGroups.planId, planId),
+          fromSource,
+          pairedLoanPayment,
+          countsTowardActivity(month, today),
+        ),
+      )
+      .orderBy(...order),
   ])
 
-  // A source has categorized Transactions or Credit Payments, never both, so
-  // each list keeps its own order.
-  return [...categorized, ...payments]
+  // Credit Payments never share a source with the other lists. Loan payments
+  // can share an ordinary Category with categorized Transactions.
+  const rows = [...categorized, ...payments, ...loanPayments]
+  if (loanPayments.length && categorized.length)
+    rows.sort((a, b) => b.date.localeCompare(a.date))
+  return rows
 }
 
 // Lists every Transaction on a Credit Payment Category's card in the month, and
@@ -385,6 +460,10 @@ export async function findCreditPaymentActivityByPlanOwner({
           sql<boolean>`coalesce(${inArray(counterpartAccount.type, cashAccountTypes)}, 0)`.mapWith(
             Boolean,
           ),
+        loanCategoryId: pairedLoanCategoryId,
+        loanCategoryName: sql<
+          string | null
+        >`${loanGroups.name} || ': ' || ${loanCategories.name}`,
       })
       .from(transactions)
       .leftJoin(payees, eq(transactions.payeeId, payees.id))
@@ -398,6 +477,8 @@ export async function findCreditPaymentActivityByPlanOwner({
         counterpartAccount,
         eq(counterpart.accountId, counterpartAccount.id),
       )
+      .leftJoin(loanCategories, eq(loanCategories.id, pairedLoanCategoryId))
+      .leftJoin(loanGroups, eq(loanCategories.categoryGroupId, loanGroups.id))
       .where(
         and(
           eq(transactions.accountId, paymentCategory.creditAccountId),
@@ -416,12 +497,20 @@ export async function findCreditPaymentActivityByPlanOwner({
   let returns = 0
   let payments = 0
   const cardTransactions = rows.map(
-    ({ categoryId: rowCategoryId, categoryKind, fromCash, ...row }) => {
+    ({
+      categoryId: rowCategoryId,
+      categoryKind,
+      fromCash,
+      loanCategoryId: rowLoanCategoryId,
+      loanCategoryName,
+      ...row
+    }) => {
       const { kind } = cardTransactionKind({
         amount: row.amount,
         categoryId: rowCategoryId,
         categoryKind,
         fromCash,
+        loanCategoryId: rowLoanCategoryId,
       })
       if (kind === 'category' && row.amount < 0) spending += row.amount
       if (kind === 'category' && row.amount > 0) returns += row.amount
@@ -429,7 +518,9 @@ export async function findCreditPaymentActivityByPlanOwner({
       return {
         ...row,
         categoryName:
-          kind === 'credit_payment' ? paymentCategory.name : row.categoryName,
+          kind === 'credit_payment'
+            ? paymentCategory.name
+            : (row.categoryName ?? loanCategoryName),
       }
     },
   )
@@ -863,7 +954,17 @@ function reassignTransactions(
     .where(inArray(transactions.categoryId, categoryIds))
     .limit(1)
     .get()
-  if (!used) return 0
+  // Loans whose payments came out of a deleted Category keep paying from the
+  // target, so their payments stay budgeted.
+  const loans = tx
+    .select({ id: accounts.id, payments: count(transactions.transferId) })
+    .from(accounts)
+    .leftJoin(transactions, eq(transactions.accountId, accounts.id))
+    .where(inArray(accounts.pairedCategoryId, categoryIds))
+    .groupBy(accounts.id)
+    .all()
+    .filter((loan) => loan.payments > 0)
+  if (!used && !loans.length) return 0
   if (!targetCategoryId) return { status: 'target_required' }
   if (
     categoryIds.includes(targetCategoryId) ||
@@ -871,19 +972,33 @@ function reassignTransactions(
       planId,
       targetCategoryId,
       excludedGroupId,
-    })
+    }) ||
+    (loans.length &&
+      (loans.length > 1 ||
+        tx
+          .select({ id: accounts.id })
+          .from(accounts)
+          .where(eq(accounts.pairedCategoryId, targetCategoryId))
+          .get()))
   ) {
     return { status: 'invalid_target' }
   }
 
+  if (loans.length)
+    tx.update(accounts)
+      .set({ pairedCategoryId: targetCategoryId, updatedAt: new Date() })
+      .where(eq(accounts.id, loans[0].id))
+      .run()
   // Deleting a Category reassigns Transactions across the whole Plan,
   // including those in Closed Accounts.
-  return tx
-    .update(transactions)
-    .set({ categoryId: targetCategoryId, updatedAt: new Date() })
-    .where(inArray(transactions.categoryId, categoryIds))
-    .returning({ id: transactions.id })
-    .all().length
+  return (
+    tx
+      .update(transactions)
+      .set({ categoryId: targetCategoryId, updatedAt: new Date() })
+      .where(inArray(transactions.categoryId, categoryIds))
+      .returning({ id: transactions.id })
+      .all().length + (loans[0]?.payments ?? 0)
+  )
 }
 
 export function deleteOwnedCategory({

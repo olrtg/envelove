@@ -76,6 +76,7 @@
   "transactions_account_closed_name": "{name} (Closed)",
   "transactions_unknown_account": "Unknown Account",
   "transactions_transfer_payee": "To/From {account}",
+  "transactions_interest_charge": "Interest charge",
   "transactions_category_not_needed": "Category not needed",
   "transactions_unknown_category": "Unknown",
   "transactions_uncategorized": "Uncategorized",

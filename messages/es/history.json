@@ -63,5 +63,6 @@
         "countPlural=other": "actualización de {count} transacciones"
       }
     }
-  ]
+  ],
+  "history_pair_loan": "Cambiar el préstamo vinculado a una categoría"
 }

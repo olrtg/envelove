@@ -40,6 +40,8 @@ function actionLabel(action: string) {
       return m.history_create_account()
     case 'updateAccount':
       return m.history_update_account()
+    case 'pairLoan':
+      return m.history_pair_loan()
     case 'createCategoryGroup':
       return m.history_create_category_group()
     case 'updateCategoryGroupName':

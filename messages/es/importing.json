@@ -32,7 +32,7 @@
   "importing_country_placeholder": "Elige un país para el formato de números",
   "importing_no_conversion": "Todos los montos se mantienen en {currency}. No se aplica ninguna conversión.",
   "importing_what_changes": "Qué cambia",
-  "importing_not_imported": "No se importan las conexiones bancarias, las marcas, las notas fuera del registro, la configuración de préstamos, el estado de aprobación ni las reglas de beneficiarios.",
+  "importing_not_imported": "No se importan las conexiones bancarias, las marcas, las notas fuera del registro, los montos de escrow de préstamos, el estado de aprobación ni las reglas de beneficiarios.",
   "importing_zip_only_note": "Solo ZIP: los saldos se calculan a partir de las filas del registro. Las líneas divididas se mantienen por separado; solo se vinculan las transferencias reflejadas únicas. No se restauran las metas, los beneficiarios sin usar, las cuentas que no aparecen en ninguno de los dos archivos, el estado de cerrada ni las programaciones recurrentes.",
   "importing_change_zip_settings": "Cambiar opciones del ZIP",
   "importing_failed_hidden": "La importación falló. Muestra los montos para ver los detalles.",
@@ -112,5 +112,6 @@
     }
   ],
   "importing_scheduled_skipped": "Transacciones programadas omitidas: {count}.",
-  "importing_too_precise": "Este plan tiene montos más precisos de lo que Envelove admite para {currency}. No se redondeó ni se importó nada."
+  "importing_too_precise": "Este plan tiene montos más precisos de lo que Envelove admite para {currency}. No se redondeó ni se importó nada.",
+  "importing_loan_paired": "{group}: {category} paga {loan} y conserva su meta mensual del préstamo."
 }

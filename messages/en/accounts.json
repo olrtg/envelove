@@ -46,5 +46,9 @@
   "accounts_close_description": "Keep this account in the plan under Closed accounts.",
   "accounts_reopen": "Reopen",
   "accounts_close": "Close",
-  "accounts_save_changes": "Save changes"
+  "accounts_save_changes": "Save changes",
+  "accounts_interest_rate_label": "Interest rate (%)",
+  "accounts_minimum_payment_label": "Monthly payment ({currency})",
+  "accounts_minimum_payment_help": "The amount your lender requires each month.",
+  "accounts_invalid_loan_details": "Enter an interest rate from 0 to 100 and a positive monthly payment in {currency}."
 }

@@ -184,6 +184,7 @@ const createCategoryRequest = createServerFn({ method: 'POST' })
         progress: null,
         internal: false,
         transactionCount: 0,
+        loan: null,
         ...emptyCategoryBudget,
       }
     })

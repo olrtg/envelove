@@ -13,11 +13,13 @@ import { m } from '#/paraglide/messages'
 import {
   createAccountSchema,
   listAccountsSchema,
+  pairLoanSchema,
   updateAccountSchema,
 } from './account.schemas'
 import {
   findAccountsByPlanOwner,
   insertOwnedAccount,
+  pairOwnedLoan,
   updateOwnedAccount,
 } from './accounts.server'
 
@@ -63,6 +65,23 @@ const updateAccountRequest = createServerFn({ method: 'POST' })
     })
   })
 
+const pairLoanRequest = createServerFn({ method: 'POST' })
+  .validator(historyInput(pairLoanSchema))
+  .handler(async ({ data: input }) => {
+    const user = await requireUser()
+    const { value: data, ...request } = input
+    return captureAction(user.id, request, 'pairLoan', data, () => {
+      const result = pairOwnedLoan({ ownerId: user.id, ...data })
+      if (!result) {
+        setResponseStatus(404)
+        throw new Error(m.accounts_not_found())
+      }
+      return result
+    })
+  })
+
 export const createAccount = savedAction(createAccountRequest)
+
+export const pairLoan = savedAction(pairLoanRequest)
 
 export const updateAccount = savedAction(updateAccountRequest)

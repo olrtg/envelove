@@ -1,0 +1,1 @@
+ALTER TABLE `transactions` ADD `interest_charge` integer DEFAULT false NOT NULL;

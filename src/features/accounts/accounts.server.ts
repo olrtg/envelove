@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, max, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, lte, max, sql } from 'drizzle-orm'
 
 import { db } from '#/db'
 import {
@@ -14,6 +14,8 @@ import {
   transactions,
 } from '#/db/schema'
 
+import { loanAccountTypes } from '#/features/budget/budget.server'
+import type { CurrencyCode } from '#/lib/country-profiles'
 import type { AccountType } from './account.schemas'
 import { accountTypeDetails } from './account-types'
 
@@ -35,6 +37,9 @@ export function findAccountsByPlanOwner({
       name: accounts.name,
       type: accounts.type,
       closed: accounts.closed,
+      interestRate: accounts.interestRate,
+      minimumPayment: accounts.minimumPayment,
+      pairedCategoryId: accounts.pairedCategoryId,
       createdAt: accounts.createdAt,
       updatedAt: accounts.updatedAt,
       clearedBalance: sql<number>`coalesce(sum(case when ${transactions.cleared} then ${transactions.amount} end), 0)`,
@@ -62,6 +67,8 @@ export function insertOwnedAccount({
   type,
   startingBalance = 0,
   timeZone,
+  interestRate,
+  minimumPayment,
 }: {
   planId: string
   ownerId: string
@@ -69,6 +76,8 @@ export function insertOwnedAccount({
   type: AccountType
   startingBalance?: number
   timeZone?: string
+  interestRate?: number | null
+  minimumPayment?: number | null
 }) {
   return db.transaction(
     (tx) => {
@@ -87,6 +96,10 @@ export function insertOwnedAccount({
       ) {
         throw new Error('Enter a valid starting balance in the plan currency.')
       }
+      const loan = loanDetails(type, ownedPlan.currencyCode, {
+        interestRate,
+        minimumPayment,
+      })
 
       let paymentGroupId: string | null = null
       if (accountTypeDetails[type].group === 'credit') {
@@ -129,7 +142,7 @@ export function insertOwnedAccount({
 
       const account = tx
         .insert(accounts)
-        .values({ planId, name, type })
+        .values({ planId, name, type, ...loan })
         .returning()
         .all()
         .at(0)
@@ -207,16 +220,24 @@ export function updateOwnedAccount({
   ownerId,
   name,
   closed,
+  interestRate,
+  minimumPayment,
 }: {
   id: string
   ownerId: string
   name: string
   closed: boolean
+  interestRate?: number | null
+  minimumPayment?: number | null
 }) {
   return db.transaction(
     (tx) => {
       const ownedAccount = tx
-        .select({ id: accounts.id, type: accounts.type })
+        .select({
+          id: accounts.id,
+          type: accounts.type,
+          currencyCode: plans.currencyCode,
+        })
         .from(accounts)
         .innerJoin(plans, eq(accounts.planId, plans.id))
         .where(and(eq(accounts.id, id), eq(plans.ownerId, ownerId)))
@@ -228,7 +249,15 @@ export function updateOwnedAccount({
 
       const account = tx
         .update(accounts)
-        .set({ name, closed, updatedAt: new Date() })
+        .set({
+          name,
+          closed,
+          ...loanDetails(ownedAccount.type, ownedAccount.currencyCode, {
+            interestRate,
+            minimumPayment,
+          }),
+          updatedAt: new Date(),
+        })
         .where(eq(accounts.id, id))
         .returning()
         .all()
@@ -251,6 +280,80 @@ export function updateOwnedAccount({
       }
 
       return account ?? null
+    },
+    { behavior: 'immediate' },
+  )
+}
+
+// Only loans keep an interest rate and minimum payment; undefined leaves them.
+function loanDetails(
+  type: AccountType,
+  currencyCode: CurrencyCode,
+  details: { interestRate?: number | null; minimumPayment?: number | null },
+) {
+  if (accountTypeDetails[type].group !== 'loans') return {}
+  if (
+    details.minimumPayment != null &&
+    !amountMatchesCurrency(details.minimumPayment, currencyCode)
+  )
+    throw new Error('Enter a valid minimum payment in the plan currency.')
+  return details
+}
+
+// Pays a loan from a Category, or stops paying any loan from it. A loan pays
+// from one Category and a Category pays one loan.
+export function pairOwnedLoan({
+  ownerId,
+  categoryId,
+  accountId,
+}: {
+  ownerId: string
+  categoryId: string
+  accountId: string | null
+}) {
+  return db.transaction(
+    (tx) => {
+      const category = tx
+        .select({ planId: categoryGroups.planId })
+        .from(categories)
+        .innerJoin(
+          categoryGroups,
+          eq(categories.categoryGroupId, categoryGroups.id),
+        )
+        .innerJoin(plans, eq(categoryGroups.planId, plans.id))
+        .where(
+          and(
+            eq(categories.id, categoryId),
+            eq(categories.kind, 'ordinary'),
+            eq(plans.ownerId, ownerId),
+          ),
+        )
+        .get()
+      if (!category) return null
+      const loan = accountId
+        ? tx
+            .select({ id: accounts.id })
+            .from(accounts)
+            .where(
+              and(
+                eq(accounts.id, accountId),
+                eq(accounts.planId, category.planId),
+                inArray(accounts.type, loanAccountTypes),
+              ),
+            )
+            .get()
+        : null
+      if (accountId && !loan) return null
+      tx.update(accounts)
+        .set({ pairedCategoryId: null, updatedAt: new Date() })
+        .where(eq(accounts.pairedCategoryId, categoryId))
+        .run()
+      if (loan)
+        tx.update(accounts)
+          .set({ pairedCategoryId: categoryId, updatedAt: new Date() })
+          .where(eq(accounts.id, loan.id))
+          .run()
+      return { categoryId, accountId }
     },
     { behavior: 'immediate' },
   )

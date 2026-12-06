@@ -39,9 +39,12 @@ import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { refreshHistoryViews } from '#/features/history/history-state'
 import {
+  evaluateCurrencyToMilliunits,
+  formatMilliunitsForInput,
   getLocalDate,
   parseBankBalance,
 } from '#/features/transactions/transaction-money'
+import { interestRateScale } from './loan-payoff'
 import { useMoney, useAmountsHidden } from '#/hooks/use-amount-privacy'
 import type { CountryCode, CurrencyCode } from '#/lib/country-profiles'
 import { cn } from '#/lib/utils'
@@ -91,7 +94,13 @@ type Account = {
   name: string
   type: AccountType
   closed: boolean
+  interestRate: number | null
+  minimumPayment: number | null
 }
+
+// Loans also take an interest rate and the lender's monthly payment.
+type LoanDraft = { rate: string; payment: string }
+type SettingsDraft = Account & LoanDraft
 
 type AccountWithBalance = Account & {
   workingBalance: number
@@ -102,7 +111,7 @@ type PlanCurrency = {
   currencyCode: CurrencyCode
 }
 
-type CreateAccountDraft = {
+type CreateAccountDraft = LoanDraft & {
   name: string
   type: AccountType
   balance: string
@@ -112,6 +121,48 @@ const INITIAL_ACCOUNT_DRAFT: CreateAccountDraft = {
   name: '',
   type: 'checking',
   balance: '',
+  rate: '',
+  payment: '',
+}
+
+const isLoan = (type: AccountType) => accountTypeDetails[type].group === 'loans'
+
+// Blank fields clear the detail; null means a field is invalid.
+function parseLoanDraft(draft: LoanDraft, currency: PlanCurrency) {
+  const rateText = draft.rate.trim().replace(',', '.')
+  const rate = rateText ? Number(rateText) : null
+  const interestRate =
+    rate === null
+      ? null
+      : Number.isFinite(rate) && rate >= 0 && rate <= 100
+        ? Math.round(rate * interestRateScale)
+        : undefined
+  const minimumPayment = draft.payment.trim()
+    ? (evaluateCurrencyToMilliunits(
+        draft.payment,
+        currency.countryCode,
+        currency.currencyCode,
+      ) ?? undefined)
+    : null
+  if (interestRate === undefined || minimumPayment === undefined) return null
+  return { interestRate, minimumPayment }
+}
+
+function loanDraftOf(account: Account, currency: PlanCurrency): LoanDraft {
+  return {
+    rate:
+      account.interestRate === null
+        ? ''
+        : String(account.interestRate / interestRateScale),
+    payment:
+      account.minimumPayment === null
+        ? ''
+        : formatMilliunitsForInput(
+            account.minimumPayment,
+            currency.countryCode,
+            currency.currencyCode,
+          ),
+  }
 }
 
 function defaultsToDebt(type: AccountType) {
@@ -144,7 +195,7 @@ export function AccountsSidebar({
   const [createDraft, setCreateDraft] = useState(INITIAL_ACCOUNT_DRAFT)
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [settingsDraft, setSettingsDraft] = useState<Account | null>(null)
+  const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [settingsError, setSettingsError] = useState<string | null>(null)
 
@@ -155,7 +206,7 @@ export function AccountsSidebar({
   }
 
   function openAccountSettings(account: Account) {
-    setSettingsDraft(account)
+    setSettingsDraft({ ...account, ...loanDraftOf(account, currency) })
     setSettingsError(null)
   }
 
@@ -174,6 +225,15 @@ export function AccountsSidebar({
       setCreateError(m.accounts_invalid_balance({ currency: currencyCode }))
       return
     }
+    const loan = isLoan(createDraft.type)
+      ? parseLoanDraft(createDraft, currency)
+      : {}
+    if (!loan) {
+      setCreateError(
+        m.accounts_invalid_loan_details({ currency: currencyCode }),
+      )
+      return
+    }
 
     setIsCreating(true)
     setCreateError(null)
@@ -186,6 +246,7 @@ export function AccountsSidebar({
           type: createDraft.type,
           startingBalance,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          ...loan,
         },
       })
       void queryClient.invalidateQueries({
@@ -218,9 +279,20 @@ export function AccountsSidebar({
     await persistAccount({ ...settingsDraft, closed })
   }
 
-  async function persistAccount(accountDraft: Account) {
+  async function persistAccount(accountDraft: SettingsDraft) {
     const name = accountDraft.name.trim()
     if (!name) return
+    // Hide amounts keeps the loan fields out of the dialog, so leave them.
+    const loan =
+      isLoan(accountDraft.type) && !hidden
+        ? parseLoanDraft(accountDraft, currency)
+        : {}
+    if (!loan) {
+      setSettingsError(
+        m.accounts_invalid_loan_details({ currency: currencyCode }),
+      )
+      return
+    }
 
     setIsSaving(true)
     setSettingsError(null)
@@ -231,6 +303,7 @@ export function AccountsSidebar({
           id: accountDraft.id,
           name,
           closed: accountDraft.closed,
+          ...loan,
         },
       })
       await queryClient.invalidateQueries({
@@ -346,6 +419,7 @@ export function AccountsSidebar({
       />
 
       <AccountSettingsDialog
+        currencyCode={currencyCode}
         draft={settingsDraft}
         error={settingsError}
         isSaving={isSaving}
@@ -595,6 +669,15 @@ function CreateAccountDialog({
               </p>
             </div>
 
+            {isLoan(draft.type) && (
+              <LoanFields
+                currencyCode={currencyCode}
+                draft={draft}
+                idPrefix="new-account"
+                onChange={(loan) => onDraftChange({ ...draft, ...loan })}
+              />
+            )}
+
             {error && (
               <p className="text-sm text-destructive" role="alert">
                 {error}
@@ -646,7 +729,57 @@ function AccountTypeSelectGroup({
   )
 }
 
+function LoanFields({
+  currencyCode,
+  draft,
+  idPrefix,
+  onChange,
+}: {
+  currencyCode: CurrencyCode
+  draft: LoanDraft
+  idPrefix: string
+  onChange: (draft: LoanDraft) => void
+}) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3">
+      <div className="grid content-start gap-2">
+        <Label htmlFor={`${idPrefix}-rate`}>
+          {m.accounts_interest_rate_label()}
+        </Label>
+        <Input
+          id={`${idPrefix}-rate`}
+          inputMode="decimal"
+          placeholder="0"
+          value={draft.rate}
+          onChange={(event) => onChange({ ...draft, rate: event.target.value })}
+        />
+      </div>
+      <div className="grid content-start gap-2">
+        <Label htmlFor={`${idPrefix}-payment`}>
+          {m.accounts_minimum_payment_label({ currency: currencyCode })}
+        </Label>
+        <Input
+          id={`${idPrefix}-payment`}
+          inputMode="decimal"
+          aria-describedby={`${idPrefix}-payment-help`}
+          value={draft.payment}
+          onChange={(event) =>
+            onChange({ ...draft, payment: event.target.value })
+          }
+        />
+        <p
+          id={`${idPrefix}-payment-help`}
+          className="text-xs text-muted-foreground"
+        >
+          {m.accounts_minimum_payment_help()}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 function AccountSettingsDialog({
+  currencyCode,
   draft,
   error,
   isSaving,
@@ -655,14 +788,16 @@ function AccountSettingsDialog({
   onOpenChange,
   onSave,
 }: {
-  draft: Account | null
+  currencyCode: CurrencyCode
+  draft: SettingsDraft | null
   error: string | null
   isSaving: boolean
   onChangeClosed: (closed: boolean) => void
-  onDraftChange: (draft: Account | null) => void
+  onDraftChange: (draft: SettingsDraft | null) => void
   onOpenChange: (open: boolean) => void
   onSave: () => void
 }) {
+  const hidden = useAmountsHidden()
   return (
     <Dialog onOpenChange={onOpenChange} open={draft !== null}>
       <DialogContent className="max-md:max-h-[calc(100dvh-2rem)] max-md:overflow-y-auto sm:max-w-lg">
@@ -693,6 +828,15 @@ function AccountSettingsDialog({
                   value={draft.name}
                 />
               </div>
+
+              {isLoan(draft.type) && !hidden && (
+                <LoanFields
+                  currencyCode={currencyCode}
+                  draft={draft}
+                  idPrefix="account"
+                  onChange={(loan) => onDraftChange({ ...draft, ...loan })}
+                />
+              )}
 
               <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
                 <div className="grid gap-1">

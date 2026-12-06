@@ -3,6 +3,14 @@ import { X } from 'lucide-react'
 import { useIsMobile } from '#/hooks/use-mobile'
 import type { ReactNode } from 'react'
 import { useServerFn } from '@tanstack/react-start'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { pairLoan } from '#/features/accounts/accounts.functions'
+import {
+  planAccountsQueryKey,
+  planAccountsQueryOptions,
+} from '#/features/accounts/accounts.queries'
+import { accountTypeDetails } from '#/features/accounts/account-types'
+import { interestRateScale, loanPayoff } from '#/features/accounts/loan-payoff'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import {
@@ -74,6 +82,7 @@ export function progressLabel(
 export function TargetPanel({
   category,
   currency,
+  planId,
   month,
   today,
   onClose,
@@ -82,12 +91,22 @@ export function TargetPanel({
 }: {
   category: Category
   currency: PlanCurrency
+  planId: string
   month: PlanMonth
   today: string
   onClose: () => void
   onSaved: () => Promise<void>
   readyToAssign: number
 }) {
+  const pair = useServerFn(pairLoan)
+  const queryClient = useQueryClient()
+  const accounts = useQuery(planAccountsQueryOptions(planId, today))
+  // A loan pays from one Category, so loans paired elsewhere are not offered.
+  const loans = (accounts.data ?? []).filter(
+    (a) =>
+      accountTypeDetails[a.type].group === 'loans' &&
+      (a.id === category.loan?.id || (!a.closed && !a.pairedCategoryId)),
+  )
   const save = useServerFn(changeTarget)
   const hidden = useAmountsHidden()
   const money = useMoney(currency)
@@ -106,6 +125,21 @@ export function TargetPanel({
       setEditing(false)
     } catch {
       setError(m.targets_save_failed())
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function changeLoan(accountId: string | null) {
+    setBusy(true)
+    setError('')
+    try {
+      await pair({ data: { categoryId: category.id, accountId } })
+      await queryClient.invalidateQueries({
+        queryKey: planAccountsQueryKey(planId),
+      })
+      await onSaved()
+    } catch {
+      setError(m.targets_loan_pair_failed())
     } finally {
       setBusy(false)
     }
@@ -148,9 +182,20 @@ export function TargetPanel({
           </dl>
         </section>
       )}
+      {!editing && (loans.length > 0 || category.loan) && (
+        <LoanSection
+          category={category}
+          loans={loans}
+          busy={busy}
+          month={month}
+          money={money}
+          onChange={(id) => void changeLoan(id)}
+        />
+      )}
       {editing && !hidden ? (
         <TargetEditor
           target={target}
+          suggestedAmount={category.loan?.minimumPayment ?? null}
           month={month}
           today={today}
           currency={currency}
@@ -169,7 +214,9 @@ export function TargetPanel({
         <>
           <div className="flex flex-col gap-1">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {targetKindLabel(target.frequency)}
+              {category.loan && target.frequency === 'Monthly'
+                ? m.targets_kind_loan()
+                : targetKindLabel(target.frequency)}
             </p>
             <h3 className="font-heading text-xl font-semibold">
               {targetSummary(target.behavior, money(target.amount))}
@@ -316,17 +363,23 @@ function Choice({
   value,
   onChange,
   children,
+  disabled,
 }: {
   label: string
   value: string | number
   onChange: (v: string) => void
   children: ReactNode
+  disabled?: boolean
 }) {
   const id = useId()
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select value={String(value)} onValueChange={onChange}>
+      <Select
+        value={String(value)}
+        disabled={disabled}
+        onValueChange={onChange}
+      >
         <SelectTrigger id={id} className="w-full">
           <SelectValue />
         </SelectTrigger>
@@ -340,6 +393,7 @@ function Choice({
 
 function TargetEditor({
   target,
+  suggestedAmount,
   month,
   today,
   currency,
@@ -348,6 +402,7 @@ function TargetEditor({
   onCancel,
 }: {
   target: CategoryTarget | null
+  suggestedAmount: number | null
   month: PlanMonth
   today: string
   currency: PlanCurrency
@@ -363,10 +418,12 @@ function TargetEditor({
   const [behavior, setBehavior] = useState<CategoryTarget['behavior']>(
     target?.behavior ?? 'Set aside',
   )
+  // A new target on a loan's Category starts at the lender's monthly payment.
+  const initialAmount = target?.amount ?? suggestedAmount
   const [amount, setAmount] = useState(
-    target
+    initialAmount
       ? formatMilliunitsForInput(
-          target.amount,
+          initialAmount,
           currency.countryCode,
           currency.currencyCode,
         )
@@ -563,5 +620,123 @@ function TargetEditor({
         </div>
       </FieldGroup>
     </form>
+  )
+}
+
+function LoanSection({
+  category,
+  loans,
+  busy,
+  month,
+  money,
+  onChange,
+}: {
+  category: Category
+  loans: Array<{ id: string; name: string }>
+  busy: boolean
+  month: PlanMonth
+  money: (value: number) => string
+  onChange: (accountId: string | null) => void
+}) {
+  const { loan, target } = category
+  const rate = loan?.interestRate ?? null
+  const minimum = loan?.minimumPayment ?? null
+  // The target's monthly amount is the plan; the lender's payment is the floor.
+  const payment =
+    target?.frequency === 'Monthly' ? target.amount : (minimum ?? 0)
+  const planned =
+    loan && rate !== null && payment
+      ? loanPayoff(loan.balance, rate, payment)
+      : null
+  const baseline =
+    loan && rate !== null && minimum
+      ? loanPayoff(loan.balance, rate, minimum)
+      : null
+  const extra = minimum !== null ? payment - minimum : 0
+  const rows: Array<[string, string]> = loan
+    ? [
+        [m.targets_loan_balance(), money(loan.balance)],
+        [
+          m.targets_loan_rate(),
+          rate === null
+            ? '—'
+            : `${(rate / interestRateScale).toLocaleString(getLocale())}%`,
+        ],
+        [m.targets_loan_minimum(), minimum === null ? '—' : money(minimum)],
+      ]
+    : []
+  if (loan && rate !== null && payment)
+    rows.push(
+      [
+        m.targets_loan_payoff(),
+        planned
+          ? formatPlanMonth(addMonths(month, Math.max(0, planned.months - 1)))
+          : m.targets_loan_never(),
+      ],
+      ...(planned
+        ? [
+            [m.targets_loan_interest_left(), money(planned.interest)] as [
+              string,
+              string,
+            ],
+          ]
+        : []),
+    )
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {m.targets_loan_title()}
+      </h3>
+      <Choice
+        label={m.targets_loan_pair_label()}
+        value={loan?.id ?? 'none'}
+        disabled={busy}
+        onChange={(v) => onChange(v === 'none' ? null : v)}
+      >
+        <SelectItem value="none">{m.targets_loan_none()}</SelectItem>
+        {loans.map((l) => (
+          <SelectItem key={l.id} value={l.id}>
+            {l.name}
+          </SelectItem>
+        ))}
+      </Choice>
+      {loan && (
+        <>
+          <p className="text-muted-foreground">
+            {m.targets_loan_paired_with({ loan: loan.name })}
+            {loan.interestRate ? ` ${m.targets_loan_interest_estimate()}` : ''}
+          </p>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 tabular-nums">
+            {rows.map(([label, value]) => (
+              <Fragment key={label}>
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="text-right">{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+          {(rate === null || minimum === null) && (
+            <p className="text-muted-foreground">
+              {m.targets_loan_missing_details()}
+            </p>
+          )}
+          {extra > 0 && planned && baseline && (
+            <p className="rounded-md bg-emerald-500/10 p-3 text-emerald-800 dark:text-emerald-300">
+              {m.targets_loan_savings({
+                extra: money(extra),
+                interest: money(
+                  Math.max(0, baseline.interest - planned.interest),
+                ),
+                months: Math.max(0, baseline.months - planned.months),
+              })}
+            </p>
+          )}
+          {extra < 0 && target?.frequency === 'Monthly' && minimum !== null && (
+            <p className="rounded-md bg-amber-500/10 p-3 text-amber-800 dark:text-amber-300">
+              {m.targets_loan_below_minimum({ amount: money(minimum) })}
+            </p>
+          )}
+        </>
+      )}
+    </section>
   )
 }

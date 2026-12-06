@@ -71,5 +71,35 @@
   "targets_unit_label": "Unit",
   "targets_unit_months": "Months",
   "targets_unit_years": "Years",
-  "targets_save": "Save target"
+  "targets_save": "Save target",
+  "targets_loan_title": "Loan",
+  "targets_loan_pair_label": "Pay a loan from this category",
+  "targets_loan_none": "No loan",
+  "targets_loan_paired_with": "Payments to {loan} come out of this category.",
+  "targets_loan_interest_estimate": "The month's first payment also adds an estimated interest charge to the loan; edit it to match your statement.",
+  "targets_loan_balance": "Balance owed",
+  "targets_loan_rate": "Interest rate",
+  "targets_loan_minimum": "Monthly payment",
+  "targets_loan_payoff": "Payoff date",
+  "targets_loan_interest_left": "Interest remaining",
+  "targets_loan_never": "Never at this payment",
+  "targets_loan_missing_details": "Add the interest rate and monthly payment in the loan account settings to see the payoff date.",
+  "targets_loan_savings": [
+    {
+      "declarations": [
+        "input extra",
+        "input interest",
+        "input months",
+        "local monthsPlural = months: plural"
+      ],
+      "selectors": ["monthsPlural"],
+      "match": {
+        "monthsPlural=one": "Paying {extra} extra each month saves {interest} in interest and pays the loan off {months} month sooner.",
+        "monthsPlural=other": "Paying {extra} extra each month saves {interest} in interest and pays the loan off {months} months sooner."
+      }
+    }
+  ],
+  "targets_loan_below_minimum": "This is less than the {amount} monthly payment your lender requires.",
+  "targets_kind_loan": "Monthly loan payment",
+  "targets_loan_pair_failed": "Could not change the paired loan. Try again."
 }

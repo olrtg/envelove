@@ -46,5 +46,9 @@
   "accounts_close_description": "Conserva esta cuenta en el plan, en Cerradas.",
   "accounts_reopen": "Reabrir",
   "accounts_close": "Cerrar",
-  "accounts_save_changes": "Guardar cambios"
+  "accounts_save_changes": "Guardar cambios",
+  "accounts_interest_rate_label": "Tasa de interés (%)",
+  "accounts_minimum_payment_label": "Cuota mensual ({currency})",
+  "accounts_minimum_payment_help": "El monto que tu prestamista exige cada mes.",
+  "accounts_invalid_loan_details": "Ingresa una tasa de interés de 0 a 100 y una cuota mensual positiva en {currency}."
 }

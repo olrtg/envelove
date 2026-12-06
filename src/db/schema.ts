@@ -1,4 +1,5 @@
 import { relations, sql } from 'drizzle-orm'
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import {
   check,
   index,
@@ -119,6 +120,14 @@ export const accounts = sqliteTable(
       ],
     }).notNull(),
     lastReconciledAt: integer('last_reconciled_at', { mode: 'timestamp_ms' }),
+    // Loans only. YNAB's units: thousandths of a percent and milliunits.
+    interestRate: integer('interest_rate'),
+    minimumPayment: integer('minimum_payment'),
+    // The Category that a loan's payments come out of.
+    pairedCategoryId: text('paired_category_id').references(
+      (): AnySQLiteColumn => categories.id,
+      { onDelete: 'set null' },
+    ),
     closed: integer('closed', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
@@ -128,7 +137,12 @@ export const accounts = sqliteTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [index('accounts_plan_id_idx').on(table.planId)],
+  (table) => [
+    index('accounts_plan_id_idx').on(table.planId),
+    uniqueIndex('accounts_paired_category_id_unique').on(
+      table.pairedCategoryId,
+    ),
+  ],
 )
 
 export const categoryGroups = sqliteTable(
@@ -288,6 +302,11 @@ export const transactions = sqliteTable(
       .notNull()
       .default(false),
     cleared: integer('cleared', { mode: 'boolean' }).notNull().default(false),
+    // A loan's monthly interest charge, estimated when the month's first
+    // payment arrives.
+    interestCharge: integer('interest_charge', { mode: 'boolean' })
+      .notNull()
+      .default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),

@@ -33,7 +33,11 @@ import {
   reconciliationSnapshot,
   reconciliationWarning,
 } from './reconciliation'
-import { amountMatchesCurrency, currentDayInZone } from './transaction-money'
+import {
+  amountMatchesCurrency,
+  currentDayInZone,
+  getCurrencyFractionDigits,
+} from './transaction-money'
 import {
   getOppositeTransferSide,
   getTransferSide,
@@ -433,7 +437,11 @@ export function insertOwnedTransaction({
         .returning()
         .all()
 
-      return success(toTransferRegisterTransactions(transactionRows))
+      const interest = addLoanInterestCharge(tx, transactionRows)
+      return success([
+        ...toTransferRegisterTransactions(transactionRows),
+        ...interest.map((row) => toOrdinaryRegisterTransaction(row, null)),
+      ])
     },
     { behavior: 'immediate' },
   )
@@ -663,9 +671,13 @@ export function updateOwnedTransaction({
         .where(eq(transfers.id, edited.transferId!))
         .run()
 
-      return success(
-        toTransferRegisterTransactions([savedEdited, savedCounterpart]),
-      )
+      const pairRows = [savedEdited, savedCounterpart]
+      return success([
+        ...toTransferRegisterTransactions(pairRows),
+        ...addLoanInterestCharge(tx, pairRows).map((charge) =>
+          toOrdinaryRegisterTransaction(charge, null),
+        ),
+      ])
     },
     { behavior: 'immediate' },
   )
@@ -941,6 +953,7 @@ function updateOrdinaryTransaction({
       amount: fields.amount,
       reconciliationAdjustment: false,
       startingBalance: false,
+      interestCharge: false,
       reconciled: ownedTransaction.reconciled && retainVerified,
       cleared,
       updatedAt: now,
@@ -973,7 +986,12 @@ function updateOrdinaryTransaction({
     .at(0)
 
   if (!counterpart) return { status: 'not_found' }
-  return success(toTransferRegisterTransactions([edited, counterpart]))
+  return success([
+    ...toTransferRegisterTransactions([edited, counterpart]),
+    ...addLoanInterestCharge(tx, [edited, counterpart]).map((row) =>
+      toOrdinaryRegisterTransaction(row, null),
+    ),
+  ])
 }
 
 async function enrichRegisterTransactions(
@@ -1069,6 +1087,77 @@ async function enrichRegisterTransactions(
   })
 
   return sortRegisterTransactions(enriched)
+}
+
+// YNAB adds an estimated interest charge to a loan when a month gets its
+// first payment: the balance before that month's payments times the monthly
+// rate. People edit or delete it to match their statement.
+function addLoanInterestCharge(
+  tx: DatabaseTransaction,
+  rows: Array<TransactionRow>,
+): Array<TransactionRow> {
+  const payment = rows.find((row) => row.amount > 0)
+  if (!payment) return []
+  const loan = tx
+    .select({
+      interestRate: accounts.interestRate,
+      type: accounts.type,
+      currencyCode: plans.currencyCode,
+    })
+    .from(accounts)
+    .innerJoin(plans, eq(plans.id, accounts.planId))
+    .where(eq(accounts.id, payment.accountId))
+    .get()
+  if (!loan?.interestRate || accountTypeDetails[loan.type].group !== 'loans')
+    return []
+  const month = payment.date.slice(0, 7)
+  const inMonth = sql`substr(${transactions.date}, 1, 7) = ${month}`
+  const monthRows = tx
+    .select({
+      id: transactions.id,
+      interestCharge: transactions.interestCharge,
+      transferId: transactions.transferId,
+      amount: transactions.amount,
+    })
+    .from(transactions)
+    .where(and(eq(transactions.accountId, payment.accountId), inMonth))
+    .all()
+  const payments = monthRows.filter((r) => r.transferId && r.amount > 0)
+  if (
+    monthRows.some((r) => r.interestCharge) ||
+    payments.some((r) => r.id !== payment.id)
+  )
+    return []
+  const { balance } = tx
+    .select({
+      balance: sql<number>`coalesce(sum(${transactions.amount}), 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.accountId, payment.accountId),
+        lte(transactions.date, payment.date),
+        sql`not (${inMonth} and ${transactions.transferId} is not null and ${transactions.amount} > 0)`,
+      ),
+    )
+    .get()!
+  const step = 1000 / 10 ** getCurrencyFractionDigits(loan.currencyCode)
+  const interest =
+    Math.round((-balance * loan.interestRate) / 100_000 / 12 / step) * step
+  if (interest <= 0) return []
+  return tx
+    .insert(transactions)
+    .values({
+      accountId: payment.accountId,
+      date: payment.date,
+      amount: -interest,
+      interestCharge: true,
+      cleared: false,
+    })
+    .returning()
+    .all()
 }
 
 function findOwnedAccount(

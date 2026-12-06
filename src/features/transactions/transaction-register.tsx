@@ -164,6 +164,7 @@ type Transaction = {
   amount: number
   cleared: boolean
   reconciled: boolean
+  interestCharge: boolean
   counterpartReconciled: boolean
   createdAt: Date
   updatedAt: Date
@@ -1514,7 +1515,9 @@ const TransactionRow = memo(function TransactionRow({
               aria-label={m.transactions_select_row({
                 date: transaction.date,
                 name:
-                  transaction.payeeName ??
+                  (transaction.interestCharge
+                    ? m.transactions_interest_charge()
+                    : transaction.payeeName) ??
                   account?.name ??
                   m.transactions_no_payee_lower(),
               })}
@@ -1537,10 +1540,13 @@ const TransactionRow = memo(function TransactionRow({
       <TableCell className="truncate max-md:col-start-1 max-md:row-start-1 max-md:font-semibold">
         {counterpartAccount
           ? m.transactions_transfer_payee({ account: counterpartAccount.name })
-          : transaction.payeeName || '—'}
+          : transaction.interestCharge
+            ? m.transactions_interest_charge()
+            : transaction.payeeName || '—'}
       </TableCell>
       <TableCell className="truncate max-md:col-start-1 max-md:row-start-2 max-md:text-muted-foreground">
-        {transaction.transferId
+        {transaction.transferId ||
+        (transaction.interestCharge && !transaction.categoryId)
           ? m.transactions_category_not_needed()
           : transaction.categoryId
             ? (categoryName ?? m.transactions_unknown_category())

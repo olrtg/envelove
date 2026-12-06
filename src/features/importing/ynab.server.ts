@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { db } from '#/db'
 import * as tables from '#/db/schema'
 import { planCurrency } from '#/lib/country-profiles'
@@ -25,6 +26,11 @@ export function importYnabPlan(
     for (const a of p.accounts) tx.insert(tables.accounts).values(a).run()
     for (const g of p.groups) tx.insert(tables.categoryGroups).values(g).run()
     for (const c of p.categories) tx.insert(tables.categories).values(c).run()
+    for (const pair of p.loanPairs)
+      tx.update(tables.accounts)
+        .set({ pairedCategoryId: pair.categoryId })
+        .where(eq(tables.accounts.id, pair.accountId))
+        .run()
     for (const a of p.assignments)
       tx.insert(tables.categoryAssignments).values(a).run()
     for (const payee of p.payees) tx.insert(tables.payees).values(payee).run()

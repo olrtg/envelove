@@ -582,6 +582,78 @@ function applyMigration(database: Database.Database, migrationFile: string) {
   }
 }
 
+test('the first loan payment of a month adds an estimated interest charge', () => {
+  db.insert(accounts)
+    .values({
+      id: 'loan',
+      planId: 'plan',
+      name: 'Car Loan',
+      type: 'auto_loan',
+      interestRate: 6500,
+    })
+    .run()
+  db.insert(transactions)
+    .values({
+      accountId: 'loan',
+      date: '2026-07-01',
+      amount: -12_345_670,
+      startingBalance: true,
+    })
+    .run()
+  const pay = (date: string, amount: number) =>
+    insertOwnedTransaction({
+      accountId: 'checking',
+      ownerId: 'user',
+      today: '2026-09-30',
+      categoryId: null,
+      date,
+      payee: { kind: 'transfer', accountId: 'loan' },
+      memo: null,
+      amount: -amount,
+      cleared: false,
+    })
+  const charges = () =>
+    db
+      .select({ date: transactions.date, amount: transactions.amount })
+      .from(transactions)
+      .where(eq(transactions.interestCharge, true))
+      .all()
+
+  // $12,345.67 × 6.5% ÷ 12 = $66.872…, rounded to the cent.
+  const first = pay('2026-08-03', 400_000)
+  assert.equal(first.status, 'ok')
+  assert.equal(
+    first.payload.transactions.find((t) => t.interestCharge)?.amount,
+    -66_870,
+  )
+  pay('2026-08-20', 50_000)
+  assert.deepEqual(charges(), [{ date: '2026-08-03', amount: -66_870 }])
+
+  // September starts from the balance after August's payments and interest:
+  // $12,345.67 + $66.87 − $450 = $11,962.54, so $64.80.
+  pay('2026-09-02', 400_000)
+  assert.deepEqual(charges(), [
+    { date: '2026-08-03', amount: -66_870 },
+    { date: '2026-09-02', amount: -64_800 },
+  ])
+
+  // Transfers between budget accounts never add interest.
+  const plain = insertOwnedTransaction({
+    accountId: 'checking',
+    ownerId: 'user',
+    today,
+    categoryId: null,
+    date: today,
+    payee: { kind: 'transfer', accountId: 'savings' },
+    memo: null,
+    amount: -1_000,
+    cleared: false,
+  })
+  assert.equal(plain.status, 'ok')
+  assert.equal(plain.payload.transactions.length, 2)
+  assert.equal(charges().length, 2)
+})
+
 function account(
   id: string,
   name: string,

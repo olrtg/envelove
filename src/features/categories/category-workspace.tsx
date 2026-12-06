@@ -674,6 +674,7 @@ export function CategoryWorkspace({
             key={selected.id}
             category={selected}
             currency={plan}
+            planId={planId}
             month={month}
             today={today}
             onClose={() => selectCategory(null)}
@@ -1279,6 +1280,7 @@ function withAmounts(
         ? {
             ...category,
             transactionCount: fresh.transactionCount,
+            loan: fresh.loan,
             target: fresh.target,
             progress: fresh.progress,
             snoozedMonths: fresh.snoozedMonths,

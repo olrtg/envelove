@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import { eq } from 'drizzle-orm'
+import { and, eq, gt } from 'drizzle-orm'
 import { monthOfDate } from '#/features/plans/plan-month'
 import { prepareYnabSnapshot } from './ynab-snapshot'
 import fixture from './testdata/plan.json' with { type: 'json' }
@@ -276,4 +276,104 @@ test('inconsistent balances, incomplete splits and a late write failure leave ot
     )
     assert.deepEqual(db.select().from(plans).all(), before)
   }
+})
+
+test('a YNAB loan keeps its rate, pairs with the Category that paid it, and payments spend from it', () => {
+  const base = structuredClone(fixture.data.plan)
+  const cash = base.accounts.find((a) => a.id === 'cash')!
+  cash.balance -= 30000
+  cash.cleared_balance -= 30000
+  const car = {
+    id: 'car',
+    name: 'Car Loan',
+    closed: false,
+    type: 'autoLoan',
+    balance: -470000,
+    cleared_balance: -470000,
+    deleted: false,
+    // A rate entered wrong and corrected later; the payment was cleared once
+    // the paired target held it, as in a real export.
+    debt_interest_rates: { '2026-09-01': 119000, '2026-10-01': 11900 },
+    debt_minimum_payments: { '2026-09-01': 30000, '2026-10-01': 0 },
+  }
+  const carpay = {
+    ...base.categories[1],
+    id: 'carpay',
+    name: 'Car (monthly)',
+    goal_type: 'DEBT',
+    goal_target: 30000,
+    goal_day: 1,
+    goal_needs_whole_amount: null,
+  }
+  const line = {
+    payee_id: null,
+    date: '2026-10-05',
+    cleared: 'cleared',
+    deleted: false,
+  }
+  const plan = {
+    ...base,
+    accounts: [...base.accounts, car],
+    categories: [...base.categories, carpay],
+    transactions: [
+      ...base.transactions,
+      {
+        ...line,
+        id: 'pay-out',
+        account_id: 'cash',
+        category_id: 'carpay',
+        amount: -30000,
+        transfer_account_id: 'car',
+        transfer_transaction_id: 'pay-in',
+      },
+      {
+        ...line,
+        id: 'pay-in',
+        account_id: 'car',
+        category_id: null,
+        amount: 30000,
+        transfer_account_id: 'cash',
+        transfer_transaction_id: 'pay-out',
+      },
+      {
+        ...line,
+        id: 'opening-car',
+        account_id: 'car',
+        category_id: null,
+        payee_id: 'opening',
+        amount: -500000,
+      },
+    ],
+  }
+  const content = JSON.stringify({ plan })
+  const { summary } = prepareYnabSnapshot(content)
+  assert.match(summary.warnings.join('\n'), /Car \(monthly\) pays Car Loan/)
+  assert.doesNotMatch(summary.warnings.join('\n'), /Loan pairing/)
+  const id = importYnabPlan(content, 'KW', 'owner')
+  const loan = db
+    .select()
+    .from(accounts)
+    .where(and(eq(accounts.planId, id), eq(accounts.type, 'auto_loan')))
+    .get()!
+  const category = db
+    .select()
+    .from(categories)
+    .where(eq(categories.id, loan.pairedCategoryId!))
+    .get()!
+  assert.equal(category.name, 'Car (monthly)')
+  assert.equal(loan.interestRate, 11900)
+  assert.equal(loan.minimumPayment, 30000)
+  const payment = db
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.accountId, loan.id), gt(transactions.amount, 0)))
+    .get()!
+  assert.ok(payment.transferId)
+  assert.equal(payment.categoryId, null)
+  const budget = findPlanMonthBudget({
+    planId: id,
+    month: monthOfDate('2026-10-31'),
+    today: '2026-10-31',
+  })
+  assert.equal(budget.categories.get(category.id)?.activity, -30000)
 })

@@ -71,5 +71,35 @@
   "targets_unit_label": "Unidad",
   "targets_unit_months": "Meses",
   "targets_unit_years": "Años",
-  "targets_save": "Guardar meta"
+  "targets_save": "Guardar meta",
+  "targets_loan_title": "Préstamo",
+  "targets_loan_pair_label": "Pagar un préstamo desde esta categoría",
+  "targets_loan_none": "Ningún préstamo",
+  "targets_loan_paired_with": "Los pagos a {loan} salen de esta categoría.",
+  "targets_loan_interest_estimate": "El primer pago del mes también agrega al préstamo un cargo de intereses estimado; edítalo para que coincida con tu extracto.",
+  "targets_loan_balance": "Saldo adeudado",
+  "targets_loan_rate": "Tasa de interés",
+  "targets_loan_minimum": "Cuota mensual",
+  "targets_loan_payoff": "Fecha de cancelación",
+  "targets_loan_interest_left": "Interés restante",
+  "targets_loan_never": "Nunca con esta cuota",
+  "targets_loan_missing_details": "Agrega la tasa de interés y la cuota mensual en la configuración de la cuenta del préstamo para ver la fecha de cancelación.",
+  "targets_loan_savings": [
+    {
+      "declarations": [
+        "input extra",
+        "input interest",
+        "input months",
+        "local monthsPlural = months: plural"
+      ],
+      "selectors": ["monthsPlural"],
+      "match": {
+        "monthsPlural=one": "Pagar {extra} extra cada mes ahorra {interest} en intereses y cancela el préstamo {months} mes antes.",
+        "monthsPlural=other": "Pagar {extra} extra cada mes ahorra {interest} en intereses y cancela el préstamo {months} meses antes."
+      }
+    }
+  ],
+  "targets_loan_below_minimum": "Esto es menos que la cuota mensual de {amount} que exige tu prestamista.",
+  "targets_kind_loan": "Cuota mensual del préstamo",
+  "targets_loan_pair_failed": "No se pudo cambiar el préstamo vinculado. Inténtalo de nuevo."
 }
