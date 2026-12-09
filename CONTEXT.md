@@ -52,6 +52,12 @@ _Avoid_: Account section, account category
 **Account Group Balance**:
 The sum of the Working Balances of the Open Accounts in one Account Group. Closed Accounts do not contribute.
 
+**Asset Account**:
+A Cash Account or an Account of type Asset. Every other Account is a **Debt Account**, whatever its balance.
+
+**Net Worth**:
+The sum of the Working Balances of a Plan's Open Accounts. Closed Accounts do not contribute.
+
 **Transaction**:
 A financial entry that belongs to exactly one Account and may reference one Category from the same Plan. It is dated by calendar day rather than by an exact time, may be future-dated, and cannot exist without an Account. It may be reassigned between Open Accounts in the same Plan; Transactions in Closed Accounts remain read-only.
 

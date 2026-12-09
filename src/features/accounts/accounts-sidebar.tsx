@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveRestore,
   ChevronRight,
+  ListFilter,
   LoaderCircle,
   Plus,
   Settings,
@@ -35,6 +36,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#/components/ui/empty'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#/components/ui/dropdown-menu'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { refreshHistoryViews } from '#/features/history/history-state'
@@ -84,7 +95,16 @@ import {
   accountTypeLabel,
 } from './account-types'
 import { accountTypeSchema, accountTypes } from './account.schemas'
+import {
+  accountGroupings,
+  accountSorts,
+  isAssetAccount,
+  setAccountListView,
+  sortAccounts,
+  useAccountListView,
+} from './account-list-view'
 import type { AccountGroup } from './account-types'
+import type { AccountGrouping, AccountSort } from './account-list-view'
 import type { AccountType } from './account.schemas'
 import { m } from '#/paraglide/messages'
 
@@ -318,13 +338,94 @@ export function AccountsSidebar({
     }
   }
 
-  const openAccounts = accounts.filter((account) => !account.closed)
-  const closedAccounts = accounts.filter((account) => account.closed)
+  const view = useAccountListView()
+  const money = useMoney(currency)
+  const sortedAccounts = sortAccounts(accounts, view.sort)
+  const openAccounts = sortedAccounts.filter((account) => !account.closed)
+  const closedAccounts = sortedAccounts.filter((account) => account.closed)
+  const netWorth = openAccounts.reduce(
+    (total, account) => total + account.workingBalance,
+    0,
+  )
+  const groups =
+    view.grouping === 'net-worth'
+      ? [
+          {
+            key: 'assets',
+            label: m.accounts_group_assets(),
+            accounts: openAccounts.filter((a) => isAssetAccount(a.type)),
+          },
+          {
+            key: 'debts',
+            label: m.accounts_group_debts(),
+            accounts: openAccounts.filter((a) => !isAssetAccount(a.type)),
+          },
+        ]
+      : accountGroups.map((group) => ({
+          key: group,
+          label: accountGroupLabel(group),
+          accounts: openAccounts.filter(
+            (account) => accountTypeDetails[account.type].group === group,
+          ),
+        }))
 
   return (
     <>
       <SidebarGroup>
         <SidebarGroupLabel>{m.accounts_title()}</SidebarGroupLabel>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarGroupAction
+              aria-label={m.accounts_view_options()}
+              className="right-10"
+              title={m.accounts_view_options()}
+            >
+              <ListFilter />
+            </SidebarGroupAction>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{m.accounts_group_by()}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={view.grouping}
+                onValueChange={(grouping) =>
+                  setAccountListView({
+                    ...view,
+                    grouping: grouping as AccountGrouping,
+                  })
+                }
+              >
+                {accountGroupings.map((grouping) => (
+                  <DropdownMenuRadioItem key={grouping} value={grouping}>
+                    {grouping === 'net-worth'
+                      ? m.accounts_group_by_net_worth()
+                      : m.accounts_group_by_type()}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{m.accounts_sort_by()}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={view.sort}
+                onValueChange={(sort) =>
+                  setAccountListView({ ...view, sort: sort as AccountSort })
+                }
+              >
+                {accountSorts.map((sort) => (
+                  <DropdownMenuRadioItem key={sort} value={sort}>
+                    {sort === 'name'
+                      ? m.accounts_sort_name()
+                      : sort === 'created'
+                        ? m.accounts_sort_created()
+                        : m.accounts_sort_balance()}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <SidebarGroupAction
           aria-label={m.accounts_add()}
           disabled={hidden}
@@ -371,17 +472,31 @@ export function AccountsSidebar({
             </Empty>
           )}
 
+          {openAccounts.length > 0 && (
+            <div className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                {m.accounts_net_worth()}
+              </span>
+              <span
+                className={cn(
+                  'shrink-0 tabular-nums',
+                  netWorth < 0 && 'text-destructive',
+                )}
+              >
+                {money(netWorth)}
+              </span>
+            </div>
+          )}
+
           {accounts.length > 0 && (
             <SidebarMenu>
-              {accountGroups.map((group) => (
+              {groups.map((group) => (
                 <AccountGroupList
-                  accounts={openAccounts.filter(
-                    (account) =>
-                      accountTypeDetails[account.type].group === group,
-                  )}
+                  accounts={group.accounts}
                   currency={currency}
-                  group={group}
-                  key={group}
+                  key={group.key}
+                  label={group.label}
+                  showTotal
                   activeAccountId={activeAccountId}
                   onOpenSettings={openAccountSettings}
                   planId={planId}
@@ -439,27 +554,25 @@ function AccountGroupList({
   activeAccountId,
   currency,
   defaultOpen = true,
-  group,
   label,
   muted = false,
   onOpenSettings,
   planId,
+  showTotal = false,
 }: {
   accounts: Array<AccountWithBalance>
   activeAccountId?: string
   currency: PlanCurrency
   defaultOpen?: boolean
-  group?: AccountGroup
-  label?: string
+  label: string
   muted?: boolean
   onOpenSettings: (account: Account) => void
   planId: string
+  showTotal?: boolean
 }) {
   const money = useMoney(currency)
   if (accounts.length === 0) return null
 
-  const resolvedLabel =
-    label ?? (group ? accountGroupLabel(group) : m.accounts_title())
   const groupBalance = accounts.reduce(
     (total, account) => total + account.workingBalance,
     0,
@@ -475,11 +588,11 @@ function AccountGroupList({
         <CollapsibleTrigger asChild>
           <SidebarMenuButton
             className="text-xs uppercase tracking-wider group-has-data-[sidebar=menu-action]/menu-item:pr-2"
-            tooltip={resolvedLabel}
+            tooltip={label}
           >
             <ChevronRight className="transition-transform group-data-[state=open]/collapsible:rotate-90" />
-            <span className="min-w-0 flex-1 truncate">{resolvedLabel}</span>
-            {group && (
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {showTotal && (
               <span
                 className={cn(
                   'shrink-0 pr-2.25 tracking-normal normal-case tabular-nums',

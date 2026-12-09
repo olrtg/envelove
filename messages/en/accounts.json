@@ -50,5 +50,16 @@
   "accounts_interest_rate_label": "Interest rate (%)",
   "accounts_minimum_payment_label": "Monthly payment ({currency})",
   "accounts_minimum_payment_help": "The amount your lender requires each month.",
-  "accounts_invalid_loan_details": "Enter an interest rate from 0 to 100 and a positive monthly payment in {currency}."
+  "accounts_invalid_loan_details": "Enter an interest rate from 0 to 100 and a positive monthly payment in {currency}.",
+  "accounts_view_options": "Group and sort accounts",
+  "accounts_group_by": "Group by",
+  "accounts_group_by_type": "Account type",
+  "accounts_group_by_net_worth": "Assets and debts",
+  "accounts_sort_by": "Sort by",
+  "accounts_sort_name": "Name",
+  "accounts_sort_created": "Creation date",
+  "accounts_sort_balance": "Balance",
+  "accounts_group_assets": "Assets",
+  "accounts_group_debts": "Debts",
+  "accounts_net_worth": "Net worth"
 }

@@ -50,5 +50,16 @@
   "accounts_interest_rate_label": "Tasa de interés (%)",
   "accounts_minimum_payment_label": "Cuota mensual ({currency})",
   "accounts_minimum_payment_help": "El monto que tu prestamista exige cada mes.",
-  "accounts_invalid_loan_details": "Ingresa una tasa de interés de 0 a 100 y una cuota mensual positiva en {currency}."
+  "accounts_invalid_loan_details": "Ingresa una tasa de interés de 0 a 100 y una cuota mensual positiva en {currency}.",
+  "accounts_view_options": "Agrupar y ordenar cuentas",
+  "accounts_group_by": "Agrupar por",
+  "accounts_group_by_type": "Tipo de cuenta",
+  "accounts_group_by_net_worth": "Activos y deudas",
+  "accounts_sort_by": "Ordenar por",
+  "accounts_sort_name": "Nombre",
+  "accounts_sort_created": "Fecha de creación",
+  "accounts_sort_balance": "Saldo",
+  "accounts_group_assets": "Activos",
+  "accounts_group_debts": "Deudas",
+  "accounts_net_worth": "Patrimonio neto"
 }
