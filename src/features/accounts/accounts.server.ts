@@ -16,7 +16,7 @@ import {
 
 import { loanAccountTypes } from '#/features/budget/budget.server'
 import type { CurrencyCode } from '#/lib/country-profiles'
-import type { AccountType } from './account.schemas'
+import type { AccountType, LoanPairing } from './account.schemas'
 import { accountTypeDetails, paysLoan } from './account-types'
 
 export type Account = typeof accounts.$inferSelect
@@ -69,6 +69,7 @@ export function insertOwnedAccount({
   timeZone,
   interestRate,
   minimumPayment,
+  pairing,
 }: {
   planId: string
   ownerId: string
@@ -78,6 +79,7 @@ export function insertOwnedAccount({
   timeZone?: string
   interestRate?: number | null
   minimumPayment?: number | null
+  pairing?: LoanPairing
 }) {
   return db.transaction(
     (tx) => {
@@ -148,6 +150,7 @@ export function insertOwnedAccount({
         .at(0)
 
       if (!account) throw new Error('Could not create Account')
+      if (pairing) pairNewLoan(tx, account, pairing)
 
       if (paymentGroupId) {
         const categoryPosition = tx
@@ -298,6 +301,139 @@ function loanDetails(
   )
     throw new Error('Enter a valid minimum payment in the plan currency.')
   return details
+}
+
+type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+// Pays a new loan from an unpaired visible Category, or from one created in an
+// ordinary group, as YNAB offers when adding a loan.
+function pairNewLoan(
+  tx: DatabaseTransaction,
+  account: { id: string; planId: string; type: AccountType },
+  pairing: LoanPairing,
+) {
+  if (accountTypeDetails[account.type].group !== 'loans')
+    throw new Error('Only a loan pays from a Category.')
+  let categoryId: string | undefined
+  if (pairing.kind === 'existing') {
+    categoryId = tx
+      .select({ id: categories.id })
+      .from(categories)
+      .innerJoin(
+        categoryGroups,
+        eq(categories.categoryGroupId, categoryGroups.id),
+      )
+      .leftJoin(accounts, eq(accounts.pairedCategoryId, categories.id))
+      .where(
+        and(
+          eq(categories.id, pairing.categoryId),
+          eq(categoryGroups.planId, account.planId),
+          eq(categoryGroups.kind, 'ordinary'),
+          eq(categories.kind, 'ordinary'),
+          eq(categories.hidden, false),
+          isNull(accounts.id),
+        ),
+      )
+      .get()?.id
+  } else {
+    const group = tx
+      .select({ id: categoryGroups.id })
+      .from(categoryGroups)
+      .where(
+        and(
+          eq(categoryGroups.id, pairing.categoryGroupId),
+          eq(categoryGroups.planId, account.planId),
+          eq(categoryGroups.kind, 'ordinary'),
+        ),
+      )
+      .get()
+    const position = group
+      ? tx
+          .select({ position: max(categories.position) })
+          .from(categories)
+          .where(eq(categories.categoryGroupId, group.id))
+          .get()?.position
+      : undefined
+    categoryId = group
+      ? tx
+          .insert(categories)
+          .values({
+            categoryGroupId: group.id,
+            name: pairing.name,
+            position: (position ?? -1) + 1,
+          })
+          .returning({ id: categories.id })
+          .get().id
+      : undefined
+  }
+  if (!categoryId) throw new Error('That Category cannot pay this loan.')
+  tx.update(accounts)
+    .set({ pairedCategoryId: categoryId })
+    .where(eq(accounts.id, account.id))
+    .run()
+}
+
+// Lists the Categories a new loan can pay from: visible ordinary ones, marked
+// when another loan already pays from them.
+export function findLoanCategoryOptions({
+  planId,
+  ownerId,
+}: {
+  planId: string
+  ownerId: string
+}) {
+  const rows = db
+    .select({
+      groupId: categoryGroups.id,
+      groupName: categoryGroups.name,
+      id: categories.id,
+      name: categories.name,
+      paired: sql<boolean>`${accounts.id} is not null`.mapWith(Boolean),
+    })
+    .from(categoryGroups)
+    .innerJoin(plans, eq(categoryGroups.planId, plans.id))
+    .leftJoin(
+      categories,
+      and(
+        eq(categories.categoryGroupId, categoryGroups.id),
+        eq(categories.kind, 'ordinary'),
+        eq(categories.hidden, false),
+      ),
+    )
+    .leftJoin(accounts, eq(accounts.pairedCategoryId, categories.id))
+    .where(
+      and(
+        eq(plans.id, planId),
+        eq(plans.ownerId, ownerId),
+        eq(categoryGroups.kind, 'ordinary'),
+      ),
+    )
+    .orderBy(
+      asc(categoryGroups.position),
+      asc(categoryGroups.createdAt),
+      asc(categories.position),
+      asc(categories.createdAt),
+    )
+    .all()
+  const groups = new Map<
+    string,
+    {
+      id: string
+      name: string
+      categories: Array<{ id: string; name: string; paired: boolean }>
+    }
+  >()
+  for (const row of rows) {
+    const group = groups.get(row.groupId) ?? {
+      id: row.groupId,
+      name: row.groupName,
+      categories: [],
+    }
+    groups.set(row.groupId, group)
+    if (row.id && row.name)
+      group.categories.push({ id: row.id, name: row.name, paired: row.paired })
+  }
+  return [...groups.values()]
 }
 
 // Pays a loan from a Category, or stops paying any loan from it. A loan pays

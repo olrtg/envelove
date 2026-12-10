@@ -48,6 +48,7 @@ import {
 } from '#/components/ui/dropdown-menu'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '#/components/ui/radio-group'
 import { refreshHistoryViews } from '#/features/history/history-state'
 import {
   evaluateCurrencyToMilliunits,
@@ -85,6 +86,7 @@ import {
 
 import { createAccount, updateAccount } from './accounts.functions'
 import {
+  loanCategoryOptionsQueryOptions,
   planAccountsQueryKey,
   planAccountsQueryOptions,
 } from './accounts.queries'
@@ -105,7 +107,7 @@ import {
 } from './account-list-view'
 import type { AccountGroup } from './account-types'
 import type { AccountGrouping, AccountSort } from './account-list-view'
-import type { AccountType } from './account.schemas'
+import type { AccountType, LoanPairing } from './account.schemas'
 import { m } from '#/paraglide/messages'
 
 type Account = {
@@ -131,18 +133,60 @@ type PlanCurrency = {
   currencyCode: CurrencyCode
 }
 
-type CreateAccountDraft = LoanDraft & {
-  name: string
-  type: AccountType
-  balance: string
+// A new loan can pay from an existing Category or a new one.
+type PairingDraft = {
+  pairMode: 'existing' | 'new'
+  pairCategoryId: string
+  categoryName: string
+  categoryGroupId: string
 }
 
+// Loans add a second step for pairing, as in YNAB.
+type CreateAccountDraft = LoanDraft &
+  PairingDraft & {
+    step: 'details' | 'pair'
+    name: string
+    type: AccountType
+    balance: string
+  }
+
 const INITIAL_ACCOUNT_DRAFT: CreateAccountDraft = {
+  step: 'details',
   name: '',
   type: 'checking',
   balance: '',
   rate: '',
   payment: '',
+  pairMode: 'existing',
+  pairCategoryId: '',
+  categoryName: '',
+  categoryGroupId: '',
+}
+
+type LoanCategoryGroup = {
+  id: string
+  name: string
+  categories: Array<{ id: string; name: string; paired: boolean }>
+}
+
+// A new Category takes the loan's name unless the user names it. Undefined
+// means the choice is incomplete.
+function pairingOf(
+  draft: CreateAccountDraft,
+  groups: Array<LoanCategoryGroup>,
+): LoanPairing | undefined {
+  if (draft.pairMode === 'existing')
+    return draft.pairCategoryId
+      ? { kind: 'existing', categoryId: draft.pairCategoryId }
+      : undefined
+  const categoryGroupId = draft.categoryGroupId || groups.at(0)?.id
+  return categoryGroupId
+    ? {
+        kind: 'new',
+        name: draft.categoryName.trim() || draft.name.trim(),
+        categoryGroupId,
+      }
+    : undefined
 }
 
 const isLoan = (type: AccountType) => accountTypeDetails[type].group === 'loans'
@@ -213,6 +257,11 @@ export function AccountsSidebar({
   const hidden = useAmountsHidden()
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [createDraft, setCreateDraft] = useState(INITIAL_ACCOUNT_DRAFT)
+  const loanCategoryGroups =
+    useQuery({
+      ...loanCategoryOptionsQueryOptions(planId),
+      enabled: isCreateOpen && createDraft.step === 'pair',
+    }).data ?? []
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null)
@@ -230,9 +279,8 @@ export function AccountsSidebar({
     setSettingsError(null)
   }
 
-  async function addAccount() {
-    const name = createDraft.name.trim()
-    if (!name) return
+  // Checks the details step; null means it showed an error.
+  function parseCreateDraft() {
     const startingBalance = createDraft.balance.trim()
       ? parseBankBalance(
           createDraft.balance,
@@ -243,7 +291,7 @@ export function AccountsSidebar({
       : 0
     if (startingBalance === null) {
       setCreateError(m.accounts_invalid_balance({ currency: currencyCode }))
-      return
+      return null
     }
     const loan = isLoan(createDraft.type)
       ? parseLoanDraft(createDraft, currency)
@@ -252,11 +300,24 @@ export function AccountsSidebar({
       setCreateError(
         m.accounts_invalid_loan_details({ currency: currencyCode }),
       )
-      return
+      return null
     }
+    setCreateError(null)
+    return { startingBalance, loan }
+  }
+
+  function continueToPairing() {
+    if (createDraft.name.trim() && parseCreateDraft())
+      setCreateDraft({ ...createDraft, step: 'pair' })
+  }
+
+  async function addAccount(pairing?: LoanPairing) {
+    const name = createDraft.name.trim()
+    const parsed = name ? parseCreateDraft() : null
+    if (!parsed) return
+    const { startingBalance, loan } = parsed
 
     setIsCreating(true)
-    setCreateError(null)
 
     try {
       await createAccountFn({
@@ -267,6 +328,7 @@ export function AccountsSidebar({
           startingBalance,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           ...loan,
+          pairing,
         },
       })
       void queryClient.invalidateQueries({
@@ -274,6 +336,9 @@ export function AccountsSidebar({
       })
       await queryClient.invalidateQueries({
         queryKey: planAccountsQueryKey(planId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: loanCategoryOptionsQueryOptions(planId).queryKey,
       })
       router.clearCache()
       await router.invalidate()
@@ -524,12 +589,14 @@ export function AccountsSidebar({
 
       <CreateAccountDialog
         draft={createDraft}
+        categoryGroups={loanCategoryGroups}
         currencyCode={currencyCode}
         error={createError}
         isCreating={isCreating}
         open={isCreateOpen && !hidden}
-        onCreate={addAccount}
+        onCreate={(pairing) => void addAccount(pairing)}
         onDraftChange={setCreateDraft}
+        onNext={continueToPairing}
         onOpenChange={setIsCreateOpen}
       />
 
@@ -681,23 +748,29 @@ function AccountList({
 
 function CreateAccountDialog({
   draft,
+  categoryGroups,
   currencyCode,
   error,
   isCreating,
   open,
   onCreate,
   onDraftChange,
+  onNext,
   onOpenChange,
 }: {
   draft: CreateAccountDraft
+  categoryGroups: Array<LoanCategoryGroup>
   currencyCode: CurrencyCode
   error: string | null
   isCreating: boolean
   open: boolean
-  onCreate: () => void
+  onCreate: (pairing?: LoanPairing) => void
   onDraftChange: (draft: CreateAccountDraft) => void
+  onNext: () => void
   onOpenChange: (open: boolean) => void
 }) {
+  const pairing = draft.step === 'pair'
+  const chosenPairing = pairingOf(draft, categoryGroups)
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="max-md:max-h-[calc(100dvh-2rem)] max-md:overflow-y-auto sm:max-w-lg">
@@ -705,90 +778,109 @@ function CreateAccountDialog({
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            void onCreate()
+            if (pairing) {
+              if (chosenPairing) onCreate(chosenPairing)
+            } else if (isLoan(draft.type)) onNext()
+            else onCreate()
           }}
         >
           <DialogHeader>
-            <DialogTitle>{m.accounts_add_title()}</DialogTitle>
+            <DialogTitle>
+              {pairing ? m.accounts_pair_title() : m.accounts_add_title()}
+            </DialogTitle>
             <DialogDescription>
-              {m.accounts_add_description()}
+              {pairing
+                ? m.accounts_pair_description({ name: draft.name.trim() })
+                : m.accounts_add_description()}
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-5 py-2">
-            <div className="grid gap-2">
-              <Label>{m.accounts_type_label()}</Label>
-              <Select
-                onValueChange={(value) =>
-                  onDraftChange({
-                    ...draft,
-                    type: accountTypeSchema.parse(value),
-                  })
-                }
-                value={draft.type}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {accountGroups.map((group, groupIndex) => (
-                    <AccountTypeSelectGroup
-                      group={group}
-                      key={group}
-                      showSeparator={groupIndex > 0}
-                    />
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="new-account-name">
-                {m.accounts_name_label()}
-              </Label>
-              <Input
-                autoFocus
-                id="new-account-name"
-                maxLength={80}
-                onChange={(event) =>
-                  onDraftChange({ ...draft, name: event.target.value })
-                }
-                placeholder={m.accounts_name_placeholder()}
-                value={draft.name}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="new-account-balance">
-                {m.accounts_starting_balance_label({ currency: currencyCode })}
-              </Label>
-              <Input
-                id="new-account-balance"
-                inputMode="decimal"
-                placeholder="0"
-                value={draft.balance}
-                aria-describedby="new-account-balance-help"
-                onChange={(event) =>
-                  onDraftChange({ ...draft, balance: event.target.value })
-                }
-              />
-              <p
-                id="new-account-balance-help"
-                className="text-xs text-muted-foreground"
-              >
-                {defaultsToDebt(draft.type)
-                  ? m.accounts_balance_help_debt()
-                  : m.accounts_balance_help()}
-              </p>
-            </div>
-
-            {isLoan(draft.type) && (
-              <LoanFields
-                currencyCode={currencyCode}
+            {pairing ? (
+              <LoanPairingFields
                 draft={draft}
-                idPrefix="new-account"
-                onChange={(loan) => onDraftChange({ ...draft, ...loan })}
+                groups={categoryGroups}
+                onChange={(next) => onDraftChange({ ...draft, ...next })}
               />
+            ) : (
+              <>
+                <div className="grid gap-2">
+                  <Label>{m.accounts_type_label()}</Label>
+                  <Select
+                    onValueChange={(value) =>
+                      onDraftChange({
+                        ...draft,
+                        type: accountTypeSchema.parse(value),
+                      })
+                    }
+                    value={draft.type}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accountGroups.map((group, groupIndex) => (
+                        <AccountTypeSelectGroup
+                          group={group}
+                          key={group}
+                          showSeparator={groupIndex > 0}
+                        />
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="new-account-name">
+                    {m.accounts_name_label()}
+                  </Label>
+                  <Input
+                    autoFocus
+                    id="new-account-name"
+                    maxLength={80}
+                    onChange={(event) =>
+                      onDraftChange({ ...draft, name: event.target.value })
+                    }
+                    placeholder={m.accounts_name_placeholder()}
+                    value={draft.name}
+                  />
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="new-account-balance">
+                    {m.accounts_starting_balance_label({
+                      currency: currencyCode,
+                    })}
+                  </Label>
+                  <Input
+                    id="new-account-balance"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={draft.balance}
+                    aria-describedby="new-account-balance-help"
+                    onChange={(event) =>
+                      onDraftChange({ ...draft, balance: event.target.value })
+                    }
+                  />
+                  <p
+                    id="new-account-balance-help"
+                    className="text-xs text-muted-foreground"
+                  >
+                    {defaultsToDebt(draft.type)
+                      ? m.accounts_balance_help_debt()
+                      : m.accounts_balance_help()}
+                  </p>
+                </div>
+
+                {isLoan(draft.type) && (
+                  <LoanFields
+                    currencyCode={currencyCode}
+                    draft={draft}
+                    idPrefix="new-account"
+                    onChange={(loan) => onDraftChange({ ...draft, ...loan })}
+                  />
+                )}
+              </>
             )}
 
             {error && (
@@ -799,16 +891,50 @@ function CreateAccountDialog({
           </div>
 
           <DialogFooter>
-            <Button
-              onClick={() => onOpenChange(false)}
-              type="button"
-              variant="outline"
-            >
-              {m.common_cancel()}
-            </Button>
-            <Button disabled={!draft.name.trim() || isCreating} type="submit">
-              {isCreating ? m.accounts_adding() : m.accounts_add()}
-            </Button>
+            {pairing ? (
+              <>
+                <Button
+                  className="sm:mr-auto"
+                  disabled={isCreating}
+                  onClick={() => onDraftChange({ ...draft, step: 'details' })}
+                  type="button"
+                  variant="ghost"
+                >
+                  {m.common_back()}
+                </Button>
+                <Button
+                  disabled={isCreating}
+                  onClick={() => onCreate()}
+                  type="button"
+                  variant="outline"
+                >
+                  {m.accounts_skip()}
+                </Button>
+                <Button disabled={isCreating || !chosenPairing} type="submit">
+                  {isCreating ? m.accounts_adding() : m.accounts_add()}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  onClick={() => onOpenChange(false)}
+                  type="button"
+                  variant="outline"
+                >
+                  {m.common_cancel()}
+                </Button>
+                <Button
+                  disabled={!draft.name.trim() || isCreating}
+                  type="submit"
+                >
+                  {isLoan(draft.type)
+                    ? m.accounts_next()
+                    : isCreating
+                      ? m.accounts_adding()
+                      : m.accounts_add()}
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>
@@ -888,6 +1014,122 @@ function LoanFields({
         </p>
       </div>
     </div>
+  )
+}
+
+// As in YNAB, a new loan can pay from an existing Category or a new one.
+function LoanPairingFields({
+  draft,
+  groups,
+  onChange,
+}: {
+  draft: CreateAccountDraft
+  groups: Array<LoanCategoryGroup>
+  onChange: (draft: PairingDraft) => void
+}) {
+  const groupId = draft.categoryGroupId || groups.at(0)?.id
+  return (
+    <RadioGroup
+      className="gap-4"
+      onValueChange={(pairMode: PairingDraft['pairMode']) =>
+        onChange({ ...draft, pairMode })
+      }
+      value={draft.pairMode}
+    >
+      <div className="grid gap-2">
+        <Label className="font-normal" htmlFor="new-account-pair-existing">
+          <RadioGroupItem id="new-account-pair-existing" value="existing" />
+          {m.accounts_pair_existing()}
+        </Label>
+        {draft.pairMode === 'existing' && (
+          <Select
+            onValueChange={(pairCategoryId) =>
+              onChange({ ...draft, pairCategoryId })
+            }
+            value={draft.pairCategoryId}
+          >
+            <SelectTrigger
+              aria-label={m.accounts_pair_existing()}
+              className="ml-6 w-[calc(100%-1.5rem)]"
+            >
+              <SelectValue
+                placeholder={m.accounts_pair_existing_placeholder()}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {groups
+                .filter((group) => group.categories.length > 0)
+                .map((group, index) => (
+                  <SelectGroup key={group.id}>
+                    {index > 0 && <SelectSeparator />}
+                    <SelectLabel>{group.name}</SelectLabel>
+                    {group.categories.map((category) => (
+                      <SelectItem
+                        disabled={category.paired}
+                        key={category.id}
+                        value={category.id}
+                      >
+                        {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+      <div className="grid gap-2">
+        <Label className="font-normal" htmlFor="new-account-pair-new">
+          <RadioGroupItem id="new-account-pair-new" value="new" />
+          {m.accounts_pair_new()}
+        </Label>
+        {draft.pairMode === 'new' && (
+          <div className="ml-6 grid grid-cols-2 gap-3">
+            <div className="grid content-start gap-2">
+              <Label htmlFor="new-account-category-name">
+                {m.accounts_pair_new_name_label()}
+              </Label>
+              <Input
+                id="new-account-category-name"
+                maxLength={80}
+                onChange={(event) =>
+                  onChange({ ...draft, categoryName: event.target.value })
+                }
+                placeholder={
+                  draft.name.trim() || m.accounts_pair_new_name_placeholder()
+                }
+                value={draft.categoryName}
+              />
+            </div>
+            <div className="grid content-start gap-2">
+              <Label htmlFor="new-account-category-group">
+                {m.accounts_pair_new_group_label()}
+              </Label>
+              <Select
+                onValueChange={(categoryGroupId) =>
+                  onChange({ ...draft, categoryGroupId })
+                }
+                value={groupId}
+              >
+                <SelectTrigger
+                  className="w-full"
+                  id="new-account-category-group"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {groups.map((group) => (
+                    <SelectItem key={group.id} value={group.id}>
+                      {group.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+      </div>
+    </RadioGroup>
   )
 }
 

@@ -5,6 +5,9 @@ import { join } from 'node:path'
 import test, { after } from 'node:test'
 
 import Database from 'better-sqlite3'
+import { eq } from 'drizzle-orm'
+
+import type { AccountType, LoanPairing } from './account.schemas'
 
 const testDirectory = mkdtempSync(join(tmpdir(), 'envelove-accounts-'))
 const databasePath = join(testDirectory, 'test.sqlite')
@@ -257,6 +260,62 @@ test('opening cash funds the plan; existing debt and tracking balances do not', 
     .run()
   assert.equal(budget().readyToAssign.total, 870_000)
   assert.equal(budget().categories.get(groceries.id)?.available, 140_000)
+})
+
+test('a new loan pays from a new or unpaired Category, or is not created', () => {
+  const ownerId = 'balance-user'
+  const planId = 'balance-plan'
+  db.insert(categoryGroups)
+    .values({ id: 'debts', planId, name: 'Debts', position: 5 })
+    .run()
+  db.insert(categories)
+    .values({
+      id: 'tuition',
+      categoryGroupId: 'debts',
+      name: 'Tuition',
+      position: 0,
+    })
+    .run()
+  const loan = (
+    name: string,
+    pairing: LoanPairing,
+    type: AccountType = 'auto_loan',
+  ) => insertOwnedAccount({ ownerId, planId, name, type, pairing })
+  const pairedName = (accountId: string) =>
+    db
+      .select({ name: categories.name, groupId: categories.categoryGroupId })
+      .from(accounts)
+      .innerJoin(categories, eq(categories.id, accounts.pairedCategoryId))
+      .where(eq(accounts.id, accountId))
+      .get()
+
+  const car = loan('Car Loan', {
+    kind: 'new',
+    name: 'Car payment',
+    categoryGroupId: 'debts',
+  })!
+  assert.deepEqual(pairedName(car.id), {
+    name: 'Car payment',
+    groupId: 'debts',
+  })
+
+  const student = loan('Student Loan', {
+    kind: 'existing',
+    categoryId: 'tuition',
+  })!
+  assert.equal(pairedName(student.id)?.name, 'Tuition')
+
+  // A Category pays one loan, and only loans pay from one; a refused
+  // pairing leaves no Account behind.
+  const count = () => db.select().from(accounts).all().length
+  const before = count()
+  assert.throws(() =>
+    loan('Second Loan', { kind: 'existing', categoryId: 'tuition' }),
+  )
+  assert.throws(() =>
+    loan('Savings', { kind: 'existing', categoryId: 'tuition' }, 'savings'),
+  )
+  assert.equal(count(), before)
 })
 
 function applyMigration(database: Database.Database, migrationFile: string) {

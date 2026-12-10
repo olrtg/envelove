@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { categoryNameSchema } from '#/features/categories/category.schemas'
 import { transactionDateSchema } from '#/features/transactions/transaction.schemas'
 
 export const accountTypes = [
@@ -36,12 +37,24 @@ const loanDetails = {
   minimumPayment: z.number().int().safe().positive().nullable().optional(),
 }
 
+// A new loan can pay from an existing Category or one created with it.
+export const loanPairingSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('existing'), categoryId: z.string().min(1) }),
+  z.object({
+    kind: z.literal('new'),
+    name: categoryNameSchema,
+    categoryGroupId: z.string().min(1),
+  }),
+])
+export type LoanPairing = z.infer<typeof loanPairingSchema>
+
 export const createAccountSchema = accountPlanIdSchema.extend({
   name: z.string().trim().min(1).max(80),
   type: accountTypeSchema,
   startingBalance: z.number().int().safe().optional(),
   timeZone: z.string().min(1).max(100).optional(),
   ...loanDetails,
+  pairing: loanPairingSchema.optional(),
 })
 
 export const updateAccountSchema = z.object({

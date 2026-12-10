@@ -11,6 +11,7 @@ import { requireUser } from '#/lib/auth-session.server'
 import { m } from '#/paraglide/messages'
 
 import {
+  accountPlanIdSchema,
   createAccountSchema,
   listAccountsSchema,
   pairLoanSchema,
@@ -18,6 +19,7 @@ import {
 } from './account.schemas'
 import {
   findAccountsByPlanOwner,
+  findLoanCategoryOptions,
   insertOwnedAccount,
   pairOwnedLoan,
   updateOwnedAccount,
@@ -29,6 +31,14 @@ export const listAccounts = createServerFn({ method: 'GET' })
     const user = await requireUser()
     setResponseHeader('Cache-Control', 'no-store')
     return findAccountsByPlanOwner({ ...data, ownerId: user.id })
+  })
+
+export const listLoanCategoryOptions = createServerFn({ method: 'GET' })
+  .validator(accountPlanIdSchema)
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    setResponseHeader('Cache-Control', 'no-store')
+    return findLoanCategoryOptions({ ...data, ownerId: user.id })
   })
 
 const createAccountRequest = createServerFn({ method: 'POST' })
