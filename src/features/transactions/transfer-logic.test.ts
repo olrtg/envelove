@@ -48,7 +48,14 @@ test('validates exactly one equal-and-opposite row per Account', () => {
     false,
   )
   assert.equal(
-    isValidTransferPair([outflow, { ...inflow, categoryId: 'fees' }]),
+    isValidTransferPair([{ ...outflow, categoryId: 'car' }, inflow]),
+    true,
+  )
+  assert.equal(
+    isValidTransferPair([
+      { ...outflow, categoryId: 'car' },
+      { ...inflow, categoryId: 'fees' },
+    ]),
     false,
   )
 })

@@ -27,7 +27,8 @@ import type { CurrencyCode } from '#/lib/country-profiles'
 import { createId } from '#/lib/id'
 import { m } from '#/paraglide/messages'
 
-import { accountTypeDetails } from '../accounts/account-types'
+import type { AccountType } from '../accounts/account.schemas'
+import { accountTypeDetails, paysLoan } from '../accounts/account-types'
 import {
   confirmationKey,
   reconciliationSnapshot,
@@ -88,6 +89,8 @@ export type MutationResult =
 type OwnedAccount = {
   id: string
   planId: string
+  type: AccountType
+  pairedCategoryId: string | null
   closed: boolean
   currencyCode: CurrencyCode
 }
@@ -134,6 +137,7 @@ async function findRegisterOptions({
       name: accounts.name,
       type: accounts.type,
       closed: accounts.closed,
+      pairedCategoryId: accounts.pairedCategoryId,
     })
     .from(accounts)
     .where(eq(accounts.planId, planId))
@@ -386,6 +390,13 @@ export function insertOwnedTransaction({
       if (fields.date > today && fields.cleared) {
         return { status: 'invalid_cleared' } as const
       }
+      const sideCategories = transferCategories(
+        tx,
+        account,
+        counterpartAccount,
+        fields.categoryId,
+      )
+      if (!sideCategories) return { status: 'invalid_category' } as const
 
       const now = new Date()
       const transferId = createId()
@@ -408,7 +419,7 @@ export function insertOwnedTransaction({
           {
             id: transactionId,
             accountId,
-            categoryId: null,
+            categoryId: sideCategories.account,
             payeeId: null,
             transferId,
             transferSide: side,
@@ -422,7 +433,7 @@ export function insertOwnedTransaction({
           {
             id: counterpartId,
             accountId: counterpartAccount.id,
-            categoryId: null,
+            categoryId: sideCategories.counterpart,
             payeeId: null,
             transferId,
             transferSide: getOppositeTransferSide(side),
@@ -624,6 +635,23 @@ export function updateOwnedTransaction({
       if (fields.date > today && (editedCleared || counterpartCleared)) {
         return { status: 'invalid_cleared' } as const
       }
+      const sideCategories = transferCategories(
+        tx,
+        destinationAccount,
+        counterpartAccount,
+        fields.categoryId,
+        {
+          account:
+            edited.accountId === destinationAccount.id
+              ? edited.categoryId
+              : null,
+          counterpart:
+            counterpart.accountId === counterpartAccount.id
+              ? counterpart.categoryId
+              : null,
+        },
+      )
+      if (!sideCategories) return { status: 'invalid_category' } as const
 
       const side = getTransferSide(fields.amount)
       const now = new Date()
@@ -631,7 +659,7 @@ export function updateOwnedTransaction({
         .update(transactions)
         .set({
           accountId: destinationAccount.id,
-          categoryId: null,
+          categoryId: sideCategories.account,
           payeeId: null,
           transferSide: side,
           date: fields.date,
@@ -649,7 +677,7 @@ export function updateOwnedTransaction({
         .update(transactions)
         .set({
           accountId: counterpartAccount.id,
-          categoryId: null,
+          categoryId: sideCategories.counterpart,
           payeeId: null,
           transferSide: getOppositeTransferSide(side),
           date: fields.date,
@@ -926,6 +954,14 @@ function updateOrdinaryTransaction({
   if (fields.date > today && cleared) {
     return { status: 'invalid_cleared' }
   }
+  const sideCategories = transferCategories(
+    tx,
+    destinationAccount,
+    counterpartAccount,
+    fields.categoryId,
+    { account: ownedTransaction.categoryId, counterpart: null },
+  )
+  if (!sideCategories) return { status: 'invalid_category' }
 
   const transferId = createId()
   const side = getTransferSide(fields.amount)
@@ -944,7 +980,7 @@ function updateOrdinaryTransaction({
     .update(transactions)
     .set({
       accountId: destinationAccount.id,
-      categoryId: null,
+      categoryId: sideCategories.account,
       payeeId: null,
       transferId,
       transferSide: side,
@@ -970,7 +1006,7 @@ function updateOrdinaryTransaction({
     .values({
       id: createId(),
       accountId: counterpartAccount.id,
-      categoryId: null,
+      categoryId: sideCategories.counterpart,
       payeeId: null,
       transferId,
       transferSide: getOppositeTransferSide(side),
@@ -1170,6 +1206,8 @@ function findOwnedAccount(
       .select({
         id: accounts.id,
         planId: accounts.planId,
+        type: accounts.type,
+        pairedCategoryId: accounts.pairedCategoryId,
         closed: accounts.closed,
         currencyCode: plans.currencyCode,
       })
@@ -1343,6 +1381,38 @@ function findPlanPayeeOptions(planId: string) {
     .from(payees)
     .where(eq(payees.planId, planId))
     .orderBy(asc(payees.name), asc(payees.id))
+}
+
+// Only the paying side of a loan payment has a Category: the one chosen, else
+// the loan's paired Category. Saved from the loan's side, a payment keeps the
+// Category it has. Null means the chosen Category is not allowed.
+function transferCategories(
+  tx: DatabaseTransaction,
+  account: OwnedAccount,
+  counterpartAccount: OwnedAccount,
+  categoryId: string | null,
+  current: { account: string | null; counterpart: string | null } = {
+    account: null,
+    counterpart: null,
+  },
+): { account: string | null; counterpart: string | null } | null {
+  if (paysLoan(account.type, counterpartAccount.type)) {
+    const chosen = categoryId ?? counterpartAccount.pairedCategoryId
+    if (
+      chosen &&
+      chosen !== counterpartAccount.pairedCategoryId &&
+      !categoryIsAssignable(tx, chosen, account.planId, current.account)
+    )
+      return null
+    return { account: chosen, counterpart: null }
+  }
+  if (categoryId) return null
+  return {
+    account: null,
+    counterpart: paysLoan(counterpartAccount.type, account.type)
+      ? (current.counterpart ?? account.pairedCategoryId)
+      : null,
+  }
 }
 
 function validateTransferAccounts(

@@ -62,7 +62,10 @@ The sum of the Working Balances of a Plan's Open Accounts. Closed Accounts do no
 A financial entry that belongs to exactly one Account and may reference one Category from the same Plan. It is dated by calendar day rather than by an exact time, may be future-dated, and cannot exist without an Account. It may be reassigned between Open Accounts in the same Plan; Transactions in Closed Accounts remain read-only.
 
 **Transfer**:
-A single movement of money between two distinct Accounts in the same Plan, represented in those Accounts by linked Transactions with equal and opposite Amounts. A Transfer has no Category.
+A single movement of money between two distinct Accounts in the same Plan, represented in those Accounts by linked Transactions with equal and opposite Amounts. A Transfer has no Category, except a Loan Payment's paying side.
+
+**Loan Payment**:
+A Transfer from a Cash or Credit Account to a loan Account. Its paying side carries a Category, by default the loan's paired Category, and keeps it when the loan is paired with another Category or unpaired. Its Payee reads "Payment: <loan>".
 
 **Credit Payment**:
 A Transfer from a Cash Account to a Credit Account that uses money from the Credit Account's paired Credit Payment Category. Its linked Transactions have no Category.

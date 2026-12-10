@@ -49,6 +49,15 @@ export function accountTypeLabel(type: AccountType) {
   }
 }
 
+// A Transfer from a Cash or Credit Account to a loan is a loan payment. Its
+// paying side carries a Category, as in YNAB.
+export function paysLoan(from: AccountType, to: AccountType) {
+  return (
+    ['cash', 'credit'].includes(accountTypeDetails[from].group) &&
+    accountTypeDetails[to].group === 'loans'
+  )
+}
+
 export const accountTypeDetails: Record<AccountType, { group: AccountGroup }> =
   {
     checking: { group: 'cash' },

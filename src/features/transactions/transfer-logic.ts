@@ -27,7 +27,8 @@ export function isValidTransferPair(rows: Array<TransferPairRow>) {
   if (!left.transferSide || !right.transferSide) return false
   if (left.transferSide === right.transferSide) return false
   if (left.accountId === right.accountId) return false
-  if (left.categoryId || right.categoryId || left.payeeId || right.payeeId) {
+  // Only a loan payment's paying side has a Category.
+  if ((left.categoryId && right.categoryId) || left.payeeId || right.payeeId) {
     return false
   }
   if (left.date !== right.date || left.memo !== right.memo) return false

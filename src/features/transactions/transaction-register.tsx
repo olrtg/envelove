@@ -110,6 +110,7 @@ import {
   accountGroupLabel,
   accountTypeDetails,
   accountTypeLabel,
+  paysLoan,
 } from '../accounts/account-types'
 import type { AccountType } from '../accounts/account.schemas'
 import {
@@ -181,6 +182,7 @@ type Account = {
   name: string
   type: AccountType
   closed: boolean
+  pairedCategoryId?: string | null
   lastReconciledAt?: Date | null
 }
 
@@ -206,6 +208,27 @@ function categoryDisplayName(
   return group.kind === 'inflow'
     ? `${builtInGroupName(group)}: ${builtInCategoryName(category)}`
     : category.name
+}
+
+// The loan a draft pays when its Payee is a Transfer from a Cash or Credit
+// Account to a loan. Only such a Transfer has a Category.
+function draftPaidLoan(
+  draft: Pick<Draft, 'accountId' | 'payee'>,
+  accounts: Array<Account>,
+) {
+  if (draft.payee.kind !== 'transfer') return undefined
+  const { accountId } = draft.payee
+  const from = accounts.find((account) => account.id === draft.accountId)
+  const to = accounts.find((account) => account.id === accountId)
+  return from && to && paysLoan(from.type, to.type) ? to : undefined
+}
+
+// "Payment: Car Loan" from a Cash or Credit Account, as in YNAB, and
+// "To/From Savings" for every other Transfer.
+function transferPayeeLabel(from: Account | undefined, to: Account) {
+  return from && paysLoan(from.type, to.type)
+    ? m.transactions_loan_payment_payee({ account: to.name })
+    : m.transactions_transfer_payee({ account: to.name })
 }
 
 type Draft = {
@@ -661,7 +684,10 @@ export function TransactionRegister({
 
     const parsed = createTransactionSchema.safeParse({
       accountId: draft.accountId,
-      categoryId: draft.categoryId,
+      categoryId:
+        draft.payee.kind !== 'transfer' || draftPaidLoan(draft, accounts)
+          ? draft.categoryId
+          : null,
       date: draft.date,
       payee: draft.payee,
       memo: draft.memo,
@@ -1539,13 +1565,18 @@ const TransactionRow = memo(function TransactionRow({
       )}
       <TableCell className="truncate max-md:col-start-1 max-md:row-start-1 max-md:font-semibold">
         {counterpartAccount
-          ? m.transactions_transfer_payee({ account: counterpartAccount.name })
+          ? transferPayeeLabel(account, counterpartAccount)
           : transaction.interestCharge
             ? m.transactions_interest_charge()
             : transaction.payeeName || '—'}
       </TableCell>
       <TableCell className="truncate max-md:col-start-1 max-md:row-start-2 max-md:text-muted-foreground">
-        {transaction.transferId ||
+        {(transaction.transferId &&
+          !(
+            account &&
+            counterpartAccount &&
+            paysLoan(account.type, counterpartAccount.type)
+          )) ||
         (transaction.interestCharge && !transaction.categoryId)
           ? m.transactions_category_not_needed()
           : transaction.categoryId
@@ -1738,6 +1769,8 @@ function DraftRows({
     (account) =>
       draft.payee.kind !== 'transfer' || account.id !== draft.payee.accountId,
   )
+  const paidLoan = draftPaidLoan(draft, accounts)
+  const categoryNotNeeded = draft.payee.kind === 'transfer' && !paidLoan
   const { planId } = useParams({ from: '/_authenticated/plans/$planId' })
   const readyToAssign = useQuery(readyToAssignQueryOptions(planId, today)).data
   const readyToAssignDetail = readyToAssign !== undefined && (
@@ -1803,13 +1836,40 @@ function DraftRows({
       : formatMilliunitsForInput(milliunits, countryCode, currencyCode)
   }
 
-  // Prefill the Payee's last Category unless the user already chose one.
+  // Prefill the Payee's last Category unless the user already chose one. A
+  // loan payment comes out of the loan's paired Category.
   function getCategoryAfterPayeeChange(payee: Draft['payee']) {
-    if (payee.kind === 'transfer') return null
+    if (payee.kind === 'transfer')
+      return (
+        draftPaidLoan({ ...draft, payee }, accounts)?.pairedCategoryId ?? null
+      )
     const isPrefilled =
+      draft.payee.kind === 'transfer' ||
       draft.categoryId === null ||
       draft.categoryId === getRememberedCategoryId(draft.payee)
     return isPrefilled ? getRememberedCategoryId(payee) : draft.categoryId
+  }
+
+  // As in YNAB, a paired loan's payment and its Category go together:
+  // choosing the Category pays the loan, and choosing another Category for a
+  // payment makes it an ordinary Transaction.
+  function getPayeeAfterCategoryChange(
+    categoryId: string | null,
+  ): Draft['payee'] {
+    const pairedLoan = accounts.find(
+      (account) =>
+        !account.closed &&
+        account.pairedCategoryId === categoryId &&
+        draftPaidLoan(
+          { ...draft, payee: { kind: 'transfer', accountId: account.id } },
+          accounts,
+        ),
+    )
+    if (categoryId && pairedLoan)
+      return { kind: 'transfer', accountId: pairedLoan.id }
+    return paidLoan?.pairedCategoryId && categoryId !== draft.categoryId
+      ? { kind: 'ordinary', payeeId: null }
+      : draft.payee
   }
 
   // The draft as it was before the focused field changed, so Escape can undo
@@ -1949,13 +2009,13 @@ function DraftRows({
         </TableCell>
         <TableCell>
           <Field
-            data-disabled={draft.payee.kind === 'transfer'}
+            data-disabled={categoryNotNeeded}
             data-invalid={invalidField === 'category'}
           >
             <FieldLabel className="sr-only" htmlFor={`${inputId}-category`}>
               {m.transactions_category()}
             </FieldLabel>
-            {draft.payee.kind === 'transfer' ? (
+            {categoryNotNeeded ? (
               <Input
                 disabled
                 id={`${inputId}-category`}
@@ -1979,12 +2039,14 @@ function DraftRows({
                 ]}
                 id={`${inputId}-category`}
                 invalid={invalidField === 'category'}
-                onChange={(value) =>
+                onChange={(value) => {
+                  const categoryId = value === UNCATEGORIZED ? null : value
                   onChange({
                     ...draft,
-                    categoryId: value === UNCATEGORIZED ? null : value,
+                    payee: getPayeeAfterCategoryChange(categoryId),
+                    categoryId,
                   })
-                }
+                }}
                 placeholder={m.transactions_category()}
                 value={draft.categoryId ?? UNCATEGORIZED}
               />
@@ -2168,6 +2230,7 @@ function PayeeEditor({
   const accountById = new Map(
     accounts.map((account) => [account.id, account] as const),
   )
+  const currentAccount = accountById.get(currentAccountId)
   const selectedAccount =
     value.kind === 'transfer' ? accountById.get(value.accountId) : null
   const selectedPayee =
@@ -2175,7 +2238,7 @@ function PayeeEditor({
       ? payees.find((payee) => payee.id === value.payeeId)
       : null
   const displayValue = selectedAccount
-    ? m.transactions_transfer_payee({ account: selectedAccount.name })
+    ? transferPayeeLabel(currentAccount, selectedAccount)
     : value.kind === 'create'
       ? value.name
       : (selectedPayee?.name ?? '')
@@ -2195,7 +2258,7 @@ function PayeeEditor({
         if (account.closed || account.id === currentAccountId) return false
         if (!search) return true
 
-        const haystack = `${account.name} ${accountTypeLabel(account.type)} ${accountGroupLabel(accountTypeDetails[account.type].group)}`
+        const haystack = `${transferPayeeLabel(currentAccount, account)} ${accountTypeLabel(account.type)} ${accountGroupLabel(accountTypeDetails[account.type].group)}`
         return haystack.toLowerCase().includes(search)
       })
     : []
@@ -2220,7 +2283,7 @@ function PayeeEditor({
         return {
           description: `${accountTypeLabel(account.type)} · ${accountGroupLabel(accountTypeDetails[account.type].group)}`,
           key: `transfer:${account.id}`,
-          label: m.transactions_transfer_payee({ account: account.name }),
+          label: transferPayeeLabel(currentAccount, account),
           payee: { kind: 'transfer', accountId: account.id },
         }
       })
@@ -2247,10 +2310,7 @@ function PayeeEditor({
   const hasWordStartMatch =
     filteredPayees.some((payee) => matchesWordStart(payee.name, search)) ||
     eligibleAccounts.some((account) =>
-      matchesWordStart(
-        m.transactions_transfer_payee({ account: account.name }),
-        search,
-      ),
+      matchesWordStart(transferPayeeLabel(currentAccount, account), search),
     )
   const createGroup = { id: 'create', items: createItems }
   const items = [

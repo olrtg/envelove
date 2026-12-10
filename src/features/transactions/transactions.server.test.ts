@@ -654,6 +654,95 @@ test('the first loan payment of a month adds an estimated interest charge', () =
   assert.equal(charges().length, 2)
 })
 
+test('a loan payment carries its Category from the pairing and keeps it', () => {
+  db.insert(categories)
+    .values([
+      { id: 'house', categoryGroupId: 'fees', name: 'House', position: 1 },
+      { id: 'house-2', categoryGroupId: 'fees', name: 'House 2', position: 2 },
+    ])
+    .run()
+  db.insert(accounts)
+    .values({
+      id: 'mortgage',
+      planId: 'plan',
+      name: 'Mortgage',
+      type: 'mortgage',
+      pairedCategoryId: 'house',
+    })
+    .run()
+  const fields = {
+    ownerId: 'user',
+    today,
+    categoryId: null,
+    date: today,
+    memo: null,
+    cleared: false,
+  }
+  const categoryByAccount = (
+    rows: Array<{ accountId: string; categoryId: string | null }>,
+  ) => Object.fromEntries(rows.map((r) => [r.accountId, r.categoryId]))
+
+  const paid = insertOwnedTransaction({
+    ...fields,
+    accountId: 'checking',
+    payee: { kind: 'transfer', accountId: 'mortgage' },
+    amount: -90_000,
+  })
+  assert.equal(paid.status, 'ok')
+  assert.deepEqual(categoryByAccount(paid.payload.transactions), {
+    checking: 'house',
+    mortgage: null,
+  })
+
+  // Re-pairing the loan leaves the payment's Category alone, even when the
+  // payment is edited from the loan's side.
+  db.update(accounts)
+    .set({ pairedCategoryId: 'house-2' })
+    .where(eq(accounts.id, 'mortgage'))
+    .run()
+  const loanSide = paid.payload.transactions.find(
+    (t) => t.accountId === 'mortgage',
+  )!
+  const edited = updateOwnedTransaction({
+    ...fields,
+    id: loanSide.id,
+    accountId: 'mortgage',
+    payee: { kind: 'transfer', accountId: 'checking' },
+    amount: 95_000,
+    confirmUnlink: false,
+  })
+  assert.equal(edited.status, 'ok')
+  assert.deepEqual(categoryByAccount(edited.payload.transactions), {
+    checking: 'house',
+    mortgage: null,
+  })
+
+  // A new payment recorded from the loan's side uses the current pairing.
+  const fromLoan = insertOwnedTransaction({
+    ...fields,
+    accountId: 'mortgage',
+    payee: { kind: 'transfer', accountId: 'checking' },
+    amount: 10_000,
+  })
+  assert.equal(fromLoan.status, 'ok')
+  assert.equal(
+    categoryByAccount(fromLoan.payload.transactions).checking,
+    'house-2',
+  )
+
+  // Other Transfers never take a Category.
+  assert.equal(
+    insertOwnedTransaction({
+      ...fields,
+      categoryId: 'house',
+      accountId: 'checking',
+      payee: { kind: 'transfer', accountId: 'savings' },
+      amount: -1_000,
+    }).status,
+    'invalid_category',
+  )
+})
+
 function account(
   id: string,
   name: string,
@@ -760,6 +849,7 @@ test('Ready to Assign takes inflows and outflows on any Account', () => {
   const transfer = insertOwnedTransaction({
     ...fields,
     accountId: 'fresh-checking',
+    categoryId: null,
     payee: { kind: 'transfer', accountId: 'fresh-visa' },
     amount: -5_000,
   })

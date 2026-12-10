@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lte, max, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, lte, max, ne, sql } from 'drizzle-orm'
 
 import { db } from '#/db'
 import {
@@ -17,7 +17,7 @@ import {
 import { loanAccountTypes } from '#/features/budget/budget.server'
 import type { CurrencyCode } from '#/lib/country-profiles'
 import type { AccountType } from './account.schemas'
-import { accountTypeDetails } from './account-types'
+import { accountTypeDetails, paysLoan } from './account-types'
 
 export type Account = typeof accounts.$inferSelect
 
@@ -332,7 +332,7 @@ export function pairOwnedLoan({
       if (!category) return null
       const loan = accountId
         ? tx
-            .select({ id: accounts.id })
+            .select({ id: accounts.id, type: accounts.type })
             .from(accounts)
             .where(
               and(
@@ -348,11 +348,34 @@ export function pairOwnedLoan({
         .set({ pairedCategoryId: null, updatedAt: new Date() })
         .where(eq(accounts.pairedCategoryId, categoryId))
         .run()
-      if (loan)
+      if (loan) {
         tx.update(accounts)
           .set({ pairedCategoryId: categoryId, updatedAt: new Date() })
           .where(eq(accounts.id, loan.id))
           .run()
+        // Uncategorized cash and card payments to the loan come out of the
+        // Category from now on. Categorized ones keep their Category.
+        const payingTypes = (
+          Object.keys(accountTypeDetails) as Array<AccountType>
+        ).filter((type) => paysLoan(type, loan.type))
+        tx.update(transactions)
+          .set({ categoryId, updatedAt: new Date() })
+          .where(
+            and(
+              isNull(transactions.categoryId),
+              sql`${transactions.transferId} in (select transfer_id from transactions where account_id = ${loan.id})`,
+              ne(transactions.accountId, loan.id),
+              inArray(
+                transactions.accountId,
+                tx
+                  .select({ id: accounts.id })
+                  .from(accounts)
+                  .where(inArray(accounts.type, payingTypes)),
+              ),
+            ),
+          )
+          .run()
+      }
       return { categoryId, accountId }
     },
     { behavior: 'immediate' },

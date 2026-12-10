@@ -509,8 +509,11 @@ export function prepareYnabSnapshot(content: string) {
       transferId = transferIds.get(other.id) ?? createId()
       transferIds.set(l.id, transferId)
     } else if (l.transfer_account_id) unlinked++
+    // A loan payment keeps its Category; other Transfers have none.
     const categoryId =
-      !transferId && l.category_id && !ignored.has(l.category_id)
+      l.category_id &&
+      !ignored.has(l.category_id) &&
+      (!transferId || loanFor.has(l.category_id))
         ? lookup(catIds, l.category_id)
         : null
     const payeeId =

@@ -790,7 +790,7 @@ function applyMigration(database: Database.Database, migrationFile: string) {
   }
 }
 
-test('a cash or card loan payment spends from its paired Category, and deleting that Category moves the pairing', async () => {
+test('a cash or card loan payment spends from its Category, which survives deleting the Category or unpairing the loan', async () => {
   db.insert(categories)
     .values([
       { id: 'car', categoryGroupId: 'wants', name: 'Car', position: 9 },
@@ -820,6 +820,7 @@ test('a cash or card loan payment spends from its paired Category, and deleting 
           date,
           cleared: true,
           accountId,
+          categoryId: 'car',
           transferSide: 'outflow',
           amount: -amount,
         },
@@ -902,4 +903,11 @@ test('a cash or card loan payment spends from its paired Category, and deleting 
   const moved = await car()
   assert.equal(moved.id, 'car-new')
   assert.equal(moved.activity, -10_000)
+  assert.equal(moved.loan?.name, 'Car Loan')
+
+  // As in YNAB, payments keep their Category after the loan is unpaired.
+  db.update(accounts).set({ pairedCategoryId: null }).run()
+  const unpaired = await car()
+  assert.equal(unpaired.activity, -10_000)
+  assert.equal(unpaired.loan, null)
 })

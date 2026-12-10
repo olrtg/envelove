@@ -337,9 +337,11 @@ export const transactions = sqliteTable(
       'transactions_transfer_linkage_check',
       sql`(${table.transferId} is null and ${table.transferSide} is null) or (${table.transferId} is not null and ${table.transferSide} is not null)`,
     ),
+    // A Transfer has no Payee. Only the paying side of a loan payment has a
+    // Category, which the server enforces.
     check(
       'transactions_transfer_fields_check',
-      sql`${table.transferId} is null or (${table.categoryId} is null and ${table.payeeId} is null)`,
+      sql`${table.transferId} is null or ${table.payeeId} is null`,
     ),
     check(
       'transactions_transfer_side_amount_check',

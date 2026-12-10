@@ -99,14 +99,6 @@ const transactionFieldsSchema = z
     timeZone: z.string().min(1).max(100).optional(),
   })
   .superRefine((transaction, context) => {
-    if (transaction.payee.kind === 'transfer' && transaction.categoryId) {
-      context.addIssue({
-        code: 'custom',
-        message: m.transactions_transfer_no_category(),
-        path: ['categoryId'],
-      })
-    }
-
     if (transaction.cleared && transaction.date > transaction.today) {
       context.addIssue({
         code: 'custom',
