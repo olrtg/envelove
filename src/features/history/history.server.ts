@@ -85,6 +85,7 @@ function load(id: string) {
         image.reconciliation_adjustment ??= 0
         image.starting_balance ??= 0
         image.interest_charge ??= 0
+        image.created_by_user_id ??= null
       } else if (change.table === 'accounts') {
         image.last_reconciled_at ??= null
         image.interest_rate ??= null

@@ -364,6 +364,7 @@ export function insertOwnedTransaction({
             memo: fields.memo,
             amount: fields.amount,
             cleared: fields.cleared,
+            createdByUserId: ownerId,
           })
           .returning()
           .all()
@@ -430,6 +431,7 @@ export function insertOwnedTransaction({
             cleared: fields.cleared,
             createdAt: now,
             updatedAt: now,
+            createdByUserId: ownerId,
           },
           {
             id: counterpartId,
@@ -444,6 +446,7 @@ export function insertOwnedTransaction({
             cleared: false,
             createdAt: now,
             updatedAt: now,
+            createdByUserId: ownerId,
           },
         ])
         .returning()
@@ -1016,6 +1019,7 @@ function updateOrdinaryTransaction({
       amount: -fields.amount,
       cleared: false,
       createdAt: ownedTransaction.createdAt,
+      createdByUserId: ownedTransaction.createdByUserId,
       updatedAt: now,
     })
     .returning()
@@ -1192,6 +1196,7 @@ function addLoanInterestCharge(
       amount: -interest,
       interestCharge: true,
       cleared: false,
+      createdByUserId: payment.createdByUserId,
     })
     .returning()
     .all()
@@ -1623,6 +1628,7 @@ export function reconcileOwnedAccount(input: {
             cleared: true,
             reconciled: true,
             reconciliationAdjustment: true,
+            createdByUserId: input.ownerId,
           })
           .returning()
           .get()

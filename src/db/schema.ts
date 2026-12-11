@@ -327,6 +327,11 @@ export const transactions = sqliteTable(
     interestCharge: integer('interest_charge', { mode: 'boolean' })
       .notNull()
       .default(false),
+    // Who added it; null for imported Transactions and those added before
+    // Plans could be shared.
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),

@@ -565,9 +565,7 @@ export function insertOwnedCategory({
     .select({ id: categoryGroups.id, kind: categoryGroups.kind })
     .from(categoryGroups)
     .innerJoin(plans, eq(categoryGroups.planId, plans.id))
-    .where(
-      and(eq(categoryGroups.id, categoryGroupId), canAccessPlan(ownerId)),
-    )
+    .where(and(eq(categoryGroups.id, categoryGroupId), canAccessPlan(ownerId)))
     .limit(1)
     .all()
 

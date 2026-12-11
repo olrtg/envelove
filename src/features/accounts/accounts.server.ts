@@ -210,6 +210,7 @@ export function insertOwnedAccount({
             date: currentDayInZone(timeZone),
             cleared: true,
             startingBalance: true,
+            createdByUserId: ownerId,
           })
           .run()
       }

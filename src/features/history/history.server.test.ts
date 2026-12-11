@@ -31,7 +31,7 @@ const {
 } = await import('#/features/categories/categories.server')
 const { setOwnedCategoryAssigned } =
   await import('#/features/budget/budget.server')
-const { insertOwnedTransaction } =
+const { insertOwnedTransaction, findTransactionRegisterByOwner } =
   await import('#/features/transactions/transactions.server')
 const { user } = await import('#/db/schema')
 const owner = 'history-owner',
@@ -1217,13 +1217,13 @@ test('Guaraní cash and tracking adjustments use the signed difference and only 
   }
 })
 
-test('owners share a Plan with allowed people, who can edit and undo but not delete or share, until removed', async () => {
+test('owners share a Plan with allowed people, who can edit, undo, and be credited for what they add, but not delete or share, until removed', async () => {
   const { findPlansByOwner } = await import('#/features/plans/plans.server')
   const { sharePlan, unsharePlan } =
     await import('#/features/plans/plan-sharing.server')
   process.env.AUTH_ALLOWED_EMAILS =
     'history-member@example.test, New.Person@Example.test'
-  const { plan, category } = fixture()
+  const { plan, category, account } = fixture()
   for (const id of ['history-member', 'history-stranger'])
     db.insert(user)
       .values({
@@ -1289,6 +1289,35 @@ test('owners share a Plan with allowed people, who can edit and undo but not del
       .pluck()
       .get(category.id),
     'Groceries',
+  )
+
+  // Transactions record who added them.
+  const savings = insertOwnedAccount({
+    ownerId: 'history-member',
+    planId: plan.id,
+    name: 'Savings',
+    type: 'savings',
+  })!
+  const transfer = insertOwnedTransaction({
+    ownerId: 'history-member',
+    accountId: account.id,
+    categoryId: null,
+    date: '2026-11-01',
+    today: '2026-11-13',
+    payee: { kind: 'transfer', accountId: savings.id },
+    memo: null,
+    amount: -1000,
+    cleared: false,
+  })
+  assert.equal(transfer.status, 'ok')
+  const ownerView = (await findTransactionRegisterByOwner({
+    ownerId: owner,
+    planId: plan.id,
+    today: '2026-11-13',
+  }))!
+  assert.deepEqual(
+    ownerView.page.transactions.map((t) => t.createdByUserId),
+    ['history-member', 'history-member'],
   )
 
   assert.equal(deleteOwnedPlan(plan.id, 'history-member'), false)
