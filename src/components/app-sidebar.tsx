@@ -60,6 +60,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -651,20 +652,42 @@ function PlanSwitcher({
                   {m.shell_switch_plan()}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="min-w-52">
-                  <DropdownMenuGroup>
-                    {plans.map((plan) => (
-                      <DropdownMenuItem
-                        className="gap-2 py-2"
-                        key={plan.id}
-                        onSelect={() => onSelectPlan(plan.id)}
-                      >
-                        <span className="truncate">{plan.name}</span>
-                        {plan.id === activePlan?.id && (
-                          <Check className="ml-auto" />
+                  {(plans.every((plan) => plan.isOwner)
+                    ? [{ label: null, items: plans }]
+                    : [
+                        {
+                          label: m.shell_your_plans(),
+                          items: plans.filter((plan) => plan.isOwner),
+                        },
+                        {
+                          label: m.shell_shared_plans(),
+                          items: plans.filter((plan) => !plan.isOwner),
+                        },
+                      ]
+                  )
+                    .filter((group) => group.items.length > 0)
+                    .map((group, index) => (
+                      <DropdownMenuGroup key={group.label ?? 'plans'}>
+                        {index > 0 && <DropdownMenuSeparator />}
+                        {group.label && (
+                          <DropdownMenuLabel className="text-xs text-muted-foreground">
+                            {group.label}
+                          </DropdownMenuLabel>
                         )}
-                      </DropdownMenuItem>
+                        {group.items.map((plan) => (
+                          <DropdownMenuItem
+                            className="gap-2 py-2"
+                            key={plan.id}
+                            onSelect={() => onSelectPlan(plan.id)}
+                          >
+                            <span className="truncate">{plan.name}</span>
+                            {plan.id === activePlan?.id && (
+                              <Check className="ml-auto" />
+                            )}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuGroup>
                     ))}
-                  </DropdownMenuGroup>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             </DropdownMenuGroup>

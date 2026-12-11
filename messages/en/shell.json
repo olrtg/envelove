@@ -21,5 +21,7 @@
   "shell_payees_load_failed": "Payees could not be loaded",
   "shell_plan_load_failed_reason": "The Plan may not exist, or the request may have failed.",
   "shell_account_load_failed_reason": "The Account may not exist, or the request may have failed.",
-  "shell_try_again": "Try again"
+  "shell_try_again": "Try again",
+  "shell_your_plans": "Your plans",
+  "shell_shared_plans": "Shared with you"
 }

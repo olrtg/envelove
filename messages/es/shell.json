@@ -21,5 +21,7 @@
   "shell_payees_load_failed": "No se pudieron cargar los beneficiarios",
   "shell_plan_load_failed_reason": "Puede que el Plan no exista o que la solicitud haya fallado.",
   "shell_account_load_failed_reason": "Puede que la cuenta no exista o que la solicitud haya fallado.",
-  "shell_try_again": "Reintentar"
+  "shell_try_again": "Reintentar",
+  "shell_your_plans": "Tus planes",
+  "shell_shared_plans": "Compartidos contigo"
 }
