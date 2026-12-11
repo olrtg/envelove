@@ -2,13 +2,17 @@ import { eq } from 'drizzle-orm'
 import { db } from '#/db'
 import { session, user } from '#/db/auth-schema'
 
+// Lowercased, like the emails better-auth stores.
+export function allowedEmails() {
+  return (process.env.AUTH_ALLOWED_EMAILS ?? '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+}
+
 export function emailAllowed(email: unknown) {
   return (
-    typeof email === 'string' &&
-    !!email &&
-    (process.env.AUTH_ALLOWED_EMAILS ?? '')
-      .split(',')
-      .some((entry) => entry.trim().toLowerCase() === email.toLowerCase())
+    typeof email === 'string' && allowedEmails().includes(email.toLowerCase())
   )
 }
 

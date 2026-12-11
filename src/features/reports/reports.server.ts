@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '#/db'
 import { accounts, categories, categoryGroups, plans } from '#/db/schema'
+import { canAccessPlan } from '#/features/plans/plan-access.server'
 import { accountTypes } from '#/features/accounts/account.schemas'
 import { accountTypeDetails } from '#/features/accounts/account-types'
 import {
@@ -28,7 +29,7 @@ export function reportOptions(planId: string, ownerId: string) {
       currencyCode: plans.currencyCode,
     })
     .from(plans)
-    .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+    .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
     .get()
   if (!plan) return null
   const options = db
@@ -62,7 +63,7 @@ export function reportOptions(planId: string, ownerId: string) {
 }
 
 function scope(ownerId: string, r: Range) {
-  return sql`a.plan_id=${r.planId} and p.owner_id=${ownerId} and t.date<=min(${lastDayOfMonth(r.to)},${r.today}) and a.id not in (select value from json_each(${JSON.stringify(r.excludedAccounts)}))`
+  return sql`a.plan_id=${r.planId} and ${canAccessPlan(ownerId, sql`p.id`)} and t.date<=min(${lastDayOfMonth(r.to)},${r.today}) and a.id not in (select value from json_each(${JSON.stringify(r.excludedAccounts)}))`
 }
 
 export function netWorth(ownerId: string, r: Range) {

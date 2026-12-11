@@ -8,6 +8,14 @@ export const planIdSchema = z.object({
   id: z.string().min(1),
 })
 
+export const sharePlanSchema = planIdSchema.extend({
+  email: z.email(),
+})
+
+export const unsharePlanSchema = planIdSchema.extend({
+  userId: z.string().min(1),
+})
+
 export const createPlanSchema = z.object({
   name: z.string().trim().min(1).max(80),
   countryCode: countryCodeSchema,

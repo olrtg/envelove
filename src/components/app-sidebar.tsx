@@ -15,6 +15,7 @@ import {
   PlusCircle,
   ReceiptText,
   Settings,
+  Users,
   WalletCards,
 } from 'lucide-react'
 import {
@@ -74,6 +75,7 @@ import {
 } from '#/components/ui/field'
 import { Input } from '#/components/ui/input'
 import { PlanCurrencyFields } from '#/features/plans/plan-currency-fields'
+import { SharePlanDialog } from '#/features/plans/share-plan-dialog'
 import {
   Sidebar,
   SidebarContent,
@@ -108,6 +110,7 @@ type Plan = {
   currency: CurrencyCode
   defaultTransactionCleared: boolean
   hideAfterReconciliation: boolean
+  isOwner: boolean
 }
 
 type AccountUser = {
@@ -175,6 +178,7 @@ export function AppSidebar({
   const [createPlanDraft, setCreatePlanDraft] =
     useState<PlanDraft>(INITIAL_PLAN_DRAFT)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [isShareOpen, setIsShareOpen] = useState(false)
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null)
   const [isLoadingPlans, setIsLoadingPlans] = useState(true)
   const [isCreatingPlan, setIsCreatingPlan] = useState(false)
@@ -258,6 +262,7 @@ export function AppSidebar({
         currency: savedPlan.currencyCode,
         defaultTransactionCleared: savedPlan.defaultTransactionCleared,
         hideAfterReconciliation: savedPlan.hideAfterReconciliation,
+        isOwner: true,
       }
       setPlans((currentPlans) => [...currentPlans, newPlan])
       closeCreatePlan()
@@ -301,6 +306,7 @@ export function AppSidebar({
         currentPlans.map((plan) =>
           plan.id === savedPlan.id
             ? {
+                ...plan,
                 id: savedPlan.id,
                 name: savedPlan.name,
                 country: savedPlan.countryCode,
@@ -362,6 +368,10 @@ export function AppSidebar({
               onStartDialogChange('import')
             }}
             onOpenSettings={openSettings}
+            onShare={() => {
+              setOpenMobile(false)
+              setIsShareOpen(true)
+            }}
             onSelectPlan={(planId) => {
               void navigate({
                 to: '/plans/$planId',
@@ -530,7 +540,9 @@ export function AppSidebar({
       {settingsDraft && activePlan?.id === settingsDraft.id && (
         <PlanSettingsDialog
           planName={activePlan.name}
-          onDelete={() => removePlan(settingsDraft.id)}
+          onDelete={
+            activePlan.isOwner ? () => removePlan(settingsDraft.id) : undefined
+          }
           draft={settingsDraft}
           error={settingsError}
           isSaving={isSavingSettings}
@@ -538,6 +550,15 @@ export function AppSidebar({
           onDraftChange={setSettingsDraft}
           onOpenChange={setIsSettingsOpen}
           onSave={saveSettings}
+        />
+      )}
+
+      {activePlan?.isOwner && (
+        <SharePlanDialog
+          open={isShareOpen}
+          ownerEmail={user.email}
+          plan={activePlan}
+          onOpenChange={setIsShareOpen}
         />
       )}
     </>
@@ -553,6 +574,7 @@ function PlanSwitcher({
   onImport,
   onSelectPlan,
   onOpenSettings,
+  onShare,
 }: {
   activePlan: Plan | null
   isLoading: boolean
@@ -562,6 +584,7 @@ function PlanSwitcher({
   onImport: () => void
   onSelectPlan: (planId: string) => void
   onOpenSettings: () => void
+  onShare: () => void
 }) {
   const navigate = useNavigate()
   const [isSigningOut, setIsSigningOut] = useState(false)
@@ -671,6 +694,12 @@ function PlanSwitcher({
                 <Settings />
                 {m.plans_settings_title()}
               </DropdownMenuItem>
+              {activePlan?.isOwner && (
+                <DropdownMenuItem className="gap-2 py-2" onSelect={onShare}>
+                  <Users />
+                  {m.plans_share_menu()}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
@@ -802,7 +831,8 @@ function PlanSettingsDialog({
   onSave,
 }: {
   planName: string
-  onDelete: () => Promise<void>
+  // Only the owner can delete a Plan.
+  onDelete?: () => Promise<void>
   draft: SettingsDraft
   error: string | null
   isSaving: boolean
@@ -888,11 +918,13 @@ function PlanSettingsDialog({
         </FieldGroup>
 
         <DialogFooter>
-          <DeletePlanConfirmation
-            planName={planName}
-            disabled={isSaving}
-            onDelete={onDelete}
-          />
+          {onDelete && (
+            <DeletePlanConfirmation
+              planName={planName}
+              disabled={isSaving}
+              onDelete={onDelete}
+            />
+          )}
           <Button onClick={() => onOpenChange(false)} variant="outline">
             {m.common_cancel()}
           </Button>

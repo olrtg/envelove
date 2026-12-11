@@ -9,6 +9,7 @@ import type { ReasoningLevel } from '@tanstack/ai'
 import { OPENROUTER_MODEL_REASONING } from '@tanstack/ai-openrouter/model-meta'
 import { db } from '#/db'
 import { openRouterConnections, plans } from '#/db/schema'
+import { canAccessPlan } from '#/features/plans/plan-access.server'
 import { spendingTotals } from '#/features/reports/reports.server'
 import { monthOfDate, addMonths } from '#/features/plans/plan-month'
 import { m } from '#/paraglide/messages'
@@ -113,7 +114,7 @@ export function chatPlan(owner: string, planId: string) {
   const plan = db
     .select({ name: plans.name, currency: plans.currencyCode })
     .from(plans)
-    .where(and(eq(plans.ownerId, owner), eq(plans.id, planId)))
+    .where(and(canAccessPlan(owner), eq(plans.id, planId)))
     .get()
   if (!plan) throw new Error(m.chat_plan_not_found())
   return plan

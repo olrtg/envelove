@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
 import { serialize, deserialize } from 'node:v8'
+import { and, eq } from 'drizzle-orm'
 import { db } from '#/db'
+import { plans } from '#/db/schema'
+import { canAccessPlan } from '#/features/plans/plan-access.server'
 import { createId } from '#/lib/id'
 import { amountMatchesCurrency } from '#/features/transactions/transaction-money'
 import type { CountryCode, CurrencyCode } from '#/lib/country-profiles'
@@ -115,9 +118,11 @@ export function deletePlanReceipts(planId: string) {
 
 function owned(planId: string, owner: string) {
   if (
-    !sqlite
-      .prepare('SELECT id FROM plans WHERE id = ? AND owner_id = ?')
-      .get(planId, owner)
+    !db
+      .select({ id: plans.id })
+      .from(plans)
+      .where(and(eq(plans.id, planId), canAccessPlan(owner)))
+      .get()
   )
     throw new Error(m.history_plan_not_found())
 }

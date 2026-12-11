@@ -9,6 +9,7 @@ import {
   plans,
   transactions,
 } from '#/db/schema'
+import { canAccessPlan } from '#/features/plans/plan-access.server'
 import { deletePlanReceipts } from '#/features/history/history.server'
 import { planCurrency } from '#/lib/country-profiles'
 import type { PlanMonth } from './plan-month'
@@ -41,9 +42,12 @@ export function deleteOwnedPlan(id: string, ownerId: string) {
 
 export function findPlansByOwner(ownerId: string) {
   return db
-    .select()
+    .select({
+      ...getTableColumns(plans),
+      isOwner: sql<boolean>`${plans.ownerId} = ${ownerId}`.mapWith(Boolean),
+    })
     .from(plans)
-    .where(eq(plans.ownerId, ownerId))
+    .where(canAccessPlan(ownerId))
     .orderBy(asc(plans.createdAt))
 }
 
@@ -62,7 +66,7 @@ export async function findPlanByOwner(id: string, ownerId: string) {
     .from(plans)
     .leftJoin(accounts, eq(accounts.planId, plans.id))
     .leftJoin(transactions, eq(transactions.accountId, accounts.id))
-    .where(and(eq(plans.id, id), eq(plans.ownerId, ownerId)))
+    .where(and(eq(plans.id, id), canAccessPlan(ownerId)))
     .groupBy(plans.id)
     .limit(1)
 
@@ -138,7 +142,7 @@ export function updateOwnedPlan({
       hideAfterReconciliation,
       updatedAt: new Date(),
     })
-    .where(and(eq(plans.id, id), eq(plans.ownerId, ownerId)))
+    .where(and(eq(plans.id, id), canAccessPlan(ownerId)))
     .returning()
     .all()
 

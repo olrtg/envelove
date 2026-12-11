@@ -22,6 +22,7 @@ import {
   transactions,
   transfers,
 } from '#/db/schema'
+import { canAccessPlan } from '#/features/plans/plan-access.server'
 import { getPayeeNameKey } from '#/features/payees/payee.schemas'
 import type { CurrencyCode } from '#/lib/country-profiles'
 import { createId } from '#/lib/id'
@@ -124,7 +125,7 @@ async function findRegisterOptions({
       hideAfterReconciliation: plans.hideAfterReconciliation,
     })
     .from(plans)
-    .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+    .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
     .limit(1)
 
   const plan = planRows.at(0)
@@ -195,7 +196,7 @@ type OwnedPage = RegisterPageInput & { ownerId: string }
 function registerScope(input: OwnedPage) {
   return and(
     eq(accounts.planId, input.planId),
-    eq(plans.ownerId, input.ownerId),
+    canAccessPlan(input.ownerId),
     input.accountId ? eq(accounts.id, input.accountId) : undefined,
   )
 }
@@ -1213,7 +1214,7 @@ function findOwnedAccount(
       })
       .from(accounts)
       .innerJoin(plans, eq(accounts.planId, plans.id))
-      .where(and(eq(accounts.id, accountId), eq(plans.ownerId, ownerId)))
+      .where(and(eq(accounts.id, accountId), canAccessPlan(ownerId)))
       .limit(1)
       .all()
       .at(0) ?? null
@@ -1236,7 +1237,7 @@ function findOwnedTransaction(
       .from(transactions)
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .innerJoin(plans, eq(accounts.planId, plans.id))
-      .where(and(eq(transactions.id, id), eq(plans.ownerId, ownerId)))
+      .where(and(eq(transactions.id, id), canAccessPlan(ownerId)))
       .limit(1)
       .all()
       .at(0) ?? null
@@ -1260,7 +1261,7 @@ function findOwnedTransferPair(
     .innerJoin(accounts, eq(transactions.accountId, accounts.id))
     .innerJoin(transfers, eq(transactions.transferId, transfers.id))
     .innerJoin(plans, eq(transfers.planId, plans.id))
-    .where(and(eq(transfers.id, transferId), eq(plans.ownerId, ownerId)))
+    .where(and(eq(transfers.id, transferId), canAccessPlan(ownerId)))
     .all()
 
   if (
@@ -1533,7 +1534,7 @@ export function reconcileOwnedAccount(input: {
           and(
             eq(accounts.id, input.accountId),
             eq(plans.id, input.planId),
-            eq(plans.ownerId, input.ownerId),
+            canAccessPlan(input.ownerId),
           ),
         )
         .get()

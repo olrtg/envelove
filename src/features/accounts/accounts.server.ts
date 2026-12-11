@@ -13,6 +13,7 @@ import {
   plans,
   transactions,
 } from '#/db/schema'
+import { canAccessPlan } from '#/features/plans/plan-access.server'
 
 import { loanAccountTypes } from '#/features/budget/budget.server'
 import type { CurrencyCode } from '#/lib/country-profiles'
@@ -55,7 +56,7 @@ export function findAccountsByPlanOwner({
         lte(transactions.date, today),
       ),
     )
-    .where(and(eq(accounts.planId, planId), eq(plans.ownerId, ownerId)))
+    .where(and(eq(accounts.planId, planId), canAccessPlan(ownerId)))
     .groupBy(accounts.id)
     .orderBy(asc(accounts.createdAt))
 }
@@ -86,7 +87,7 @@ export function insertOwnedAccount({
       const ownedPlan = tx
         .select({ currencyCode: plans.currencyCode })
         .from(plans)
-        .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+        .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
         .limit(1)
         .all()
         .at(0)
@@ -243,7 +244,7 @@ export function updateOwnedAccount({
         })
         .from(accounts)
         .innerJoin(plans, eq(accounts.planId, plans.id))
-        .where(and(eq(accounts.id, id), eq(plans.ownerId, ownerId)))
+        .where(and(eq(accounts.id, id), canAccessPlan(ownerId)))
         .limit(1)
         .all()
         .at(0)
@@ -404,7 +405,7 @@ export function findLoanCategoryOptions({
     .where(
       and(
         eq(plans.id, planId),
-        eq(plans.ownerId, ownerId),
+        canAccessPlan(ownerId),
         eq(categoryGroups.kind, 'ordinary'),
       ),
     )
@@ -461,7 +462,7 @@ export function pairOwnedLoan({
           and(
             eq(categories.id, categoryId),
             eq(categories.kind, 'ordinary'),
-            eq(plans.ownerId, ownerId),
+            canAccessPlan(ownerId),
           ),
         )
         .get()

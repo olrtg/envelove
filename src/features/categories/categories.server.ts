@@ -21,6 +21,7 @@ import {
   plans,
   transactions,
 } from '#/db/schema'
+import { canAccessPlan } from '#/features/plans/plan-access.server'
 import { emptyCategoryBudget } from '#/features/budget/budget-engine'
 import {
   cardTransactionKind,
@@ -68,7 +69,7 @@ export function changeOwnedTarget(
     .where(
       and(
         eq(categories.id, categoryId),
-        eq(plans.ownerId, ownerId),
+        canAccessPlan(ownerId),
         eq(categories.kind, 'ordinary'),
       ),
     )
@@ -142,7 +143,7 @@ export async function findCategoryHierarchyByPlanOwner({
   const ownedPlan = await db
     .select({ id: plans.id, currencyCode: plans.currencyCode })
     .from(plans)
-    .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+    .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
     .limit(1)
 
   const plan = ownedPlan.at(0)
@@ -271,7 +272,7 @@ export async function findCategoryActivityByPlanOwner({
   const ownedPlan = await db
     .select({ id: plans.id })
     .from(plans)
-    .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+    .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
     .limit(1)
 
   if (!ownedPlan.at(0)) return null
@@ -393,7 +394,7 @@ export async function findCreditPaymentActivityByPlanOwner({
           eq(categories.id, categoryId),
           eq(categories.kind, 'credit_payment'),
           eq(plans.id, planId),
-          eq(plans.ownerId, ownerId),
+          canAccessPlan(ownerId),
         ),
       )
       .limit(1)
@@ -497,7 +498,7 @@ export function insertOwnedCategoryGroup({
   const ownedPlan = db
     .select({ id: plans.id })
     .from(plans)
-    .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+    .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
     .limit(1)
     .all()
 
@@ -535,7 +536,7 @@ export function updateOwnedCategoryGroupName({
     .select({ id: categoryGroups.id, kind: categoryGroups.kind })
     .from(categoryGroups)
     .innerJoin(plans, eq(categoryGroups.planId, plans.id))
-    .where(and(eq(categoryGroups.id, id), eq(plans.ownerId, ownerId)))
+    .where(and(eq(categoryGroups.id, id), canAccessPlan(ownerId)))
     .limit(1)
     .all()
 
@@ -565,7 +566,7 @@ export function insertOwnedCategory({
     .from(categoryGroups)
     .innerJoin(plans, eq(categoryGroups.planId, plans.id))
     .where(
-      and(eq(categoryGroups.id, categoryGroupId), eq(plans.ownerId, ownerId)),
+      and(eq(categoryGroups.id, categoryGroupId), canAccessPlan(ownerId)),
     )
     .limit(1)
     .all()
@@ -608,7 +609,7 @@ export function updateOwnedCategoryName({
       eq(categories.categoryGroupId, categoryGroups.id),
     )
     .innerJoin(plans, eq(categoryGroups.planId, plans.id))
-    .where(and(eq(categories.id, id), eq(plans.ownerId, ownerId)))
+    .where(and(eq(categories.id, id), canAccessPlan(ownerId)))
     .limit(1)
     .all()
 
@@ -645,7 +646,7 @@ export function updateOwnedCategoryHidden({
     .where(
       and(
         eq(categories.id, id),
-        eq(plans.ownerId, ownerId),
+        canAccessPlan(ownerId),
         ne(categories.kind, 'ready_to_assign'),
       ),
     )
@@ -686,7 +687,7 @@ export function reorderOwnedCategoryGroups({
     const ownedPlan = tx
       .select({ id: plans.id })
       .from(plans)
-      .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+      .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
       .get()
     if (!ownedPlan) return false
 
@@ -748,7 +749,7 @@ export function moveOwnedCategory({
     const ownedPlan = tx
       .select({ id: plans.id })
       .from(plans)
-      .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+      .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
       .get()
     if (!ownedPlan) return false
 
@@ -957,7 +958,7 @@ export function deleteOwnedCategory({
           eq(categories.categoryGroupId, categoryGroups.id),
         )
         .innerJoin(plans, eq(categoryGroups.planId, plans.id))
-        .where(and(eq(categories.id, id), eq(plans.ownerId, ownerId)))
+        .where(and(eq(categories.id, id), canAccessPlan(ownerId)))
         .get()
       if (!source || source.kind !== 'ordinary') return { status: 'not_found' }
 
@@ -990,7 +991,7 @@ export function deleteOwnedCategoryGroup({
         .select({ planId: plans.id, kind: categoryGroups.kind })
         .from(categoryGroups)
         .innerJoin(plans, eq(categoryGroups.planId, plans.id))
-        .where(and(eq(categoryGroups.id, id), eq(plans.ownerId, ownerId)))
+        .where(and(eq(categoryGroups.id, id), canAccessPlan(ownerId)))
         .get()
       if (!source || source.kind !== 'ordinary') return { status: 'not_found' }
 

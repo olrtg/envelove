@@ -69,6 +69,26 @@ export const plans = sqliteTable(
   (table) => [index('plans_owner_id_idx').on(table.ownerId)],
 )
 
+// People other than the owner who can open and edit a Plan.
+export const planMembers = sqliteTable(
+  'plan_members',
+  {
+    planId: text('plan_id')
+      .notNull()
+      .references(() => plans.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.planId, table.userId] }),
+    index('plan_members_user_id_idx').on(table.userId),
+  ],
+)
+
 export const payees = sqliteTable(
   'payees',
   {

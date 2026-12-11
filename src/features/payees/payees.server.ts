@@ -2,6 +2,7 @@ import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm'
 
 import { db } from '#/db'
 import { payees, plans, transactions } from '#/db/schema'
+import { canAccessPlan } from '#/features/plans/plan-access.server'
 import { m } from '#/paraglide/messages'
 
 import { getPayeeNameKey } from './payee.schemas'
@@ -26,7 +27,7 @@ export async function findPayeesByPlanOwner(planId: string, ownerId: string) {
   const ownedPlan = await db
     .select({ id: plans.id })
     .from(plans)
-    .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+    .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
     .limit(1)
 
   if (!ownedPlan.at(0)) return null
@@ -64,7 +65,7 @@ export function insertOwnedPayee({
       const ownedPlan = tx
         .select({ id: plans.id })
         .from(plans)
-        .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+        .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
         .limit(1)
         .all()
         .at(0)
@@ -103,7 +104,7 @@ export function renameOwnedPayee({
         .select({ id: payees.id, planId: payees.planId })
         .from(payees)
         .innerJoin(plans, eq(payees.planId, plans.id))
-        .where(and(eq(payees.id, id), eq(plans.ownerId, ownerId)))
+        .where(and(eq(payees.id, id), canAccessPlan(ownerId)))
         .limit(1)
         .all()
         .at(0)
@@ -165,7 +166,7 @@ export function deleteOwnedPayee({
         .select({ id: payees.id, planId: payees.planId })
         .from(payees)
         .innerJoin(plans, eq(payees.planId, plans.id))
-        .where(and(eq(payees.id, id), eq(plans.ownerId, ownerId)))
+        .where(and(eq(payees.id, id), canAccessPlan(ownerId)))
         .limit(1)
         .all()
         .at(0)
@@ -236,7 +237,7 @@ export function combineOwnedPayees({
         .innerJoin(plans, eq(payees.planId, plans.id))
         .where(
           and(
-            eq(plans.ownerId, ownerId),
+            canAccessPlan(ownerId),
             eq(payees.planId, planId),
             inArray(payees.id, ids),
           ),

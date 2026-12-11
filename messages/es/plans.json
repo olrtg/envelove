@@ -38,5 +38,18 @@
   "plans_today": "Hoy",
   "plans_choose_month": "Elegir mes, {month} seleccionado",
   "plans_previous_year": "Año anterior",
-  "plans_next_year": "Año siguiente"
+  "plans_next_year": "Año siguiente",
+  "plans_share_menu": "Compartir plan…",
+  "plans_share_title": "Compartir “{name}”",
+  "plans_share_description": "Las personas con quienes lo compartas pueden ver y editar todo en este plan. Solo tú puedes compartirlo o eliminarlo.",
+  "plans_share_owner": "Propietario",
+  "plans_share_nobody": "Todavía no lo compartiste con nadie.",
+  "plans_share_remove": "Quitar",
+  "plans_share_remove_label": "Quitar a {email}",
+  "plans_share_with": "Compartir con",
+  "plans_share_choose": "Elige una persona",
+  "plans_share_add": "Compartir",
+  "plans_share_none_left": "Todas las personas que pueden iniciar sesión ya tienen acceso. Para compartirlo con alguien más, agrega su correo a AUTH_ALLOWED_EMAILS en el servidor.",
+  "plans_share_not_allowed": "Solo se puede agregar a personas que pueden iniciar sesión en este servidor.",
+  "plans_share_failed": "No se pudo actualizar el uso compartido. Inténtalo de nuevo."
 }

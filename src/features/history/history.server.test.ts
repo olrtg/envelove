@@ -1216,3 +1216,85 @@ test('Guaraní cash and tracking adjustments use the signed difference and only 
       )
   }
 })
+
+test('owners share a Plan with allowed people, who can edit and undo but not delete or share, until removed', async () => {
+  const { findPlansByOwner } = await import('#/features/plans/plans.server')
+  const { sharePlan, unsharePlan } =
+    await import('#/features/plans/plan-sharing.server')
+  process.env.AUTH_ALLOWED_EMAILS =
+    'history-member@example.test, New.Person@Example.test'
+  const { plan, category } = fixture()
+  for (const id of ['history-member', 'history-stranger'])
+    db.insert(user)
+      .values({
+        id,
+        name: id,
+        email: `${id}@example.test`,
+        emailVerified: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .run()
+  assert.equal(
+    sharePlan(plan.id, owner, 'history-stranger@example.test'),
+    'not_allowed',
+  )
+  assert.equal(sharePlan(plan.id, owner, 'history-member@example.test'), 'ok')
+  assert.equal(
+    sharePlan(plan.id, 'history-member', 'new.person@example.test'),
+    'not_found',
+  )
+  // Someone who has never signed in gets access under the email better-auth
+  // will look up when they do.
+  assert.equal(sharePlan(plan.id, owner, 'NEW.person@example.test'), 'ok')
+  const newcomer = sql
+    .prepare('SELECT id FROM user WHERE email=?')
+    .pluck()
+    .get('new.person@example.test') as string
+  assert.deepEqual(
+    (await findPlansByOwner(newcomer)).map((p) => [p.id, p.isOwner]),
+    [[plan.id, false]],
+  )
+  const rename = (ownerId: string, name: string) =>
+    updateOwnedCategoryName({ id: category.id, ownerId, name })
+
+  assert.ok(rename('history-member', 'Groceries'))
+  assert.ok(!rename('history-stranger', 'Stolen'))
+  assert.deepEqual(
+    (await findPlansByOwner('history-member')).map((p) => p.id),
+    [plan.id],
+  )
+  assert.deepEqual(await findPlansByOwner('history-stranger'), [])
+
+  const edit = captureAction(
+    'history-member',
+    { tabId, requestId: createId() },
+    'updateCategoryName',
+    { id: category.id },
+    () => rename('history-member', 'Dining'),
+  )
+  const undo = (by: string) =>
+    reverseAction(by, {
+      tabId,
+      requestId: createId(),
+      receiptId: edit.receipt!.id,
+      generation: edit.receipt!.generation,
+      direction: 'undo',
+    })
+  assert.throws(() => undo('history-stranger'))
+  undo('history-member')
+  assert.equal(
+    sql
+      .prepare('SELECT name FROM categories WHERE id=?')
+      .pluck()
+      .get(category.id),
+    'Groceries',
+  )
+
+  assert.equal(deleteOwnedPlan(plan.id, 'history-member'), false)
+  assert.equal(unsharePlan(plan.id, 'history-member', newcomer), false)
+  assert.equal(unsharePlan(plan.id, owner, 'history-member'), true)
+  assert.ok(!rename('history-member', 'After removal'))
+  assert.ok(rename(newcomer, 'Still shared'))
+  assert.equal(deleteOwnedPlan(plan.id, owner), true)
+})

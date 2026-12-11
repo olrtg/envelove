@@ -13,8 +13,11 @@ import { m } from '#/paraglide/messages'
 import {
   createPlanSchema,
   planIdSchema,
+  sharePlanSchema,
+  unsharePlanSchema,
   updatePlanSchema,
 } from './plan.schemas'
+import { findPlanSharing, sharePlan, unsharePlan } from './plan-sharing.server'
 import {
   deleteOwnedPlan,
   findPlanByOwner,
@@ -69,6 +72,44 @@ const updatePlanSettingsRequest = createServerFn({ method: 'POST' })
   })
 
 export const updatePlanSettings = savedAction(updatePlanSettingsRequest)
+
+export const getPlanSharing = createServerFn({ method: 'GET' })
+  .validator(planIdSchema)
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    setResponseHeader('Cache-Control', 'no-store')
+    const sharing = findPlanSharing(data.id, user.id)
+    if (!sharing) {
+      setResponseStatus(404)
+      throw new Error(m.plans_not_found())
+    }
+    return sharing
+  })
+
+export const sharePlanWith = createServerFn({ method: 'POST' })
+  .validator(sharePlanSchema)
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    const result = sharePlan(data.id, user.id, data.email)
+    if (result === 'not_found') {
+      setResponseStatus(404)
+      throw new Error(m.plans_not_found())
+    }
+    if (result === 'not_allowed') {
+      setResponseStatus(400)
+      throw new Error(m.plans_share_not_allowed())
+    }
+  })
+
+export const unsharePlanWith = createServerFn({ method: 'POST' })
+  .validator(unsharePlanSchema)
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    if (!unsharePlan(data.id, user.id, data.userId)) {
+      setResponseStatus(404)
+      throw new Error(m.plans_not_found())
+    }
+  })
 
 export const deletePlan = createServerFn({ method: 'POST' })
   .validator(planIdSchema)

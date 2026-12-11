@@ -38,5 +38,18 @@
   "plans_today": "Today",
   "plans_choose_month": "Choose month, {month} selected",
   "plans_previous_year": "Previous year",
-  "plans_next_year": "Next year"
+  "plans_next_year": "Next year",
+  "plans_share_menu": "Share plan…",
+  "plans_share_title": "Share “{name}”",
+  "plans_share_description": "People you share with can see and edit everything in this plan. Only you can share or delete it.",
+  "plans_share_owner": "Owner",
+  "plans_share_nobody": "Not shared with anyone yet.",
+  "plans_share_remove": "Remove",
+  "plans_share_remove_label": "Remove {email}",
+  "plans_share_with": "Share with",
+  "plans_share_choose": "Choose a person",
+  "plans_share_add": "Share",
+  "plans_share_none_left": "Everyone who can sign in already has access. To share with someone else, add their email to AUTH_ALLOWED_EMAILS on the server.",
+  "plans_share_not_allowed": "Only people who can sign in to this server can be added.",
+  "plans_share_failed": "Could not update sharing. Please try again."
 }

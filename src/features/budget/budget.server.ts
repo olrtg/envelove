@@ -21,6 +21,7 @@ import {
   plans,
   transactions,
 } from '#/db/schema'
+import { canAccessPlan } from '#/features/plans/plan-access.server'
 import { accountTypeDetails } from '#/features/accounts/account-types'
 import type { AccountGroup } from '#/features/accounts/account-types'
 import type { AccountType } from '#/features/accounts/account.schemas'
@@ -270,7 +271,7 @@ export function setOwnedCategoryAssigned({
     .where(
       and(
         eq(categories.id, categoryId),
-        eq(plans.ownerId, ownerId),
+        canAccessPlan(ownerId),
         ne(categories.kind, 'ready_to_assign'),
       ),
     )
@@ -325,7 +326,7 @@ export function findOwnedMoneyMoveOptions({
   const ownedPlan = db
     .select({ id: plans.id })
     .from(plans)
-    .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+    .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
     .get()
   if (!ownedPlan) return null
 
@@ -412,7 +413,7 @@ export function moveOwnedMoney({
       const plan = tx
         .select({ currencyCode: plans.currencyCode })
         .from(plans)
-        .where(and(eq(plans.id, planId), eq(plans.ownerId, ownerId)))
+        .where(and(eq(plans.id, planId), canAccessPlan(ownerId)))
         .get()
       if (!plan) return { status: 'not_found' }
 
