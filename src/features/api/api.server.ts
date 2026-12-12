@@ -82,10 +82,12 @@ export async function requireApiUser(request: Request): Promise<ApiUser> {
 
 // Wraps a /api/v1 server route handler: checks the key, sends the handler's
 // result as { data }, and turns failures into { error: { code, message } }.
-export function apiRoute<TArgs extends { request: Request }>(
-  handler: (args: TArgs & { user: ApiUser }) => unknown,
+type RouteArgs = { request: Request; params: Record<string, string> }
+
+export function apiRoute(
+  handler: (args: RouteArgs & { user: ApiUser }) => unknown,
 ) {
-  return async (args: TArgs) => {
+  return async (args: RouteArgs) => {
     try {
       const owner = await requireApiUser(args.request)
       return json({ data: await handler({ ...args, user: owner }) })
@@ -104,3 +106,21 @@ export function apiRoute<TArgs extends { request: Request }>(
     }
   }
 }
+
+// Fallbacks so scripts get JSON instead of the app's HTML page.
+export const methodNotAllowed = () =>
+  json(
+    {
+      error: {
+        code: 'method_not_allowed',
+        message: 'This path does not support that method.',
+      },
+    },
+    { status: 405 },
+  )
+
+export const notFound = () =>
+  json(
+    { error: { code: 'not_found', message: 'No such API path.' } },
+    { status: 404 },
+  )

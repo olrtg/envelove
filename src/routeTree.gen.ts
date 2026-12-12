@@ -17,13 +17,18 @@ import { Route as AuthenticatedPlansPlanIdRouteImport } from './routes/_authenti
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiDevSignInRouteImport } from './routes/api/dev/sign-in'
 import { Route as ApiOpenrouterCallbackRouteImport } from './routes/api/openrouter/callback'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiV1UserRouteImport } from './routes/api/v1/user'
 import { Route as AuthenticatedPlansPlanIdIndexRouteImport } from './routes/_authenticated/plans/$planId/index'
 import { Route as AuthenticatedPlansPlanIdChatRouteImport } from './routes/_authenticated/plans/$planId/chat'
 import { Route as AuthenticatedPlansPlanIdPayeesRouteImport } from './routes/_authenticated/plans/$planId/payees'
 import { Route as AuthenticatedPlansPlanIdReflectRouteImport } from './routes/_authenticated/plans/$planId/reflect'
+import { Route as ApiV1PlansIndexRouteImport } from './routes/api/v1/plans/index'
 import { Route as AuthenticatedPlansPlanIdAccountsIndexRouteImport } from './routes/_authenticated/plans/$planId/accounts/index'
 import { Route as AuthenticatedPlansPlanIdAccountsAccountIdRouteImport } from './routes/_authenticated/plans/$planId/accounts/$accountId'
+import { Route as ApiV1PlansPlanIdAccountsRouteImport } from './routes/api/v1/plans/$planId/accounts'
+import { Route as ApiV1PlansPlanIdCategoriesRouteImport } from './routes/api/v1/plans/$planId/categories'
+import { Route as ApiV1PlansPlanIdPayeesRouteImport } from './routes/api/v1/plans/$planId/payees'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -65,6 +70,11 @@ const ApiOpenrouterCallbackRoute = ApiOpenrouterCallbackRouteImport.update({
   path: '/api/openrouter/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1UserRoute = ApiV1UserRouteImport.update({
   id: '/api/v1/user',
   path: '/api/v1/user',
@@ -94,6 +104,11 @@ const AuthenticatedPlansPlanIdReflectRoute =
     path: '/reflect',
     getParentRoute: () => AuthenticatedPlansPlanIdRoute,
   } as any)
+const ApiV1PlansIndexRoute = ApiV1PlansIndexRouteImport.update({
+  id: '/api/v1/plans/',
+  path: '/api/v1/plans/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedPlansPlanIdAccountsIndexRoute =
   AuthenticatedPlansPlanIdAccountsIndexRouteImport.update({
     id: '/accounts/',
@@ -106,6 +121,23 @@ const AuthenticatedPlansPlanIdAccountsAccountIdRoute =
     path: '/accounts/$accountId',
     getParentRoute: () => AuthenticatedPlansPlanIdRoute,
   } as any)
+const ApiV1PlansPlanIdAccountsRoute =
+  ApiV1PlansPlanIdAccountsRouteImport.update({
+    id: '/api/v1/plans/$planId/accounts',
+    path: '/api/v1/plans/$planId/accounts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1PlansPlanIdCategoriesRoute =
+  ApiV1PlansPlanIdCategoriesRouteImport.update({
+    id: '/api/v1/plans/$planId/categories',
+    path: '/api/v1/plans/$planId/categories',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1PlansPlanIdPayeesRoute = ApiV1PlansPlanIdPayeesRouteImport.update({
+  id: '/api/v1/plans/$planId/payees',
+  path: '/api/v1/plans/$planId/payees',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -115,12 +147,17 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/dev/sign-in': typeof ApiDevSignInRoute
   '/api/openrouter/callback': typeof ApiOpenrouterCallbackRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/user': typeof ApiV1UserRoute
   '/plans/$planId/chat': typeof AuthenticatedPlansPlanIdChatRoute
   '/plans/$planId/payees': typeof AuthenticatedPlansPlanIdPayeesRoute
   '/plans/$planId/reflect': typeof AuthenticatedPlansPlanIdReflectRoute
   '/plans/$planId/': typeof AuthenticatedPlansPlanIdIndexRoute
+  '/api/v1/plans/': typeof ApiV1PlansIndexRoute
   '/plans/$planId/accounts/$accountId': typeof AuthenticatedPlansPlanIdAccountsAccountIdRoute
+  '/api/v1/plans/$planId/accounts': typeof ApiV1PlansPlanIdAccountsRoute
+  '/api/v1/plans/$planId/categories': typeof ApiV1PlansPlanIdCategoriesRoute
+  '/api/v1/plans/$planId/payees': typeof ApiV1PlansPlanIdPayeesRoute
   '/plans/$planId/accounts/': typeof AuthenticatedPlansPlanIdAccountsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -130,12 +167,17 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/dev/sign-in': typeof ApiDevSignInRoute
   '/api/openrouter/callback': typeof ApiOpenrouterCallbackRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/user': typeof ApiV1UserRoute
   '/plans/$planId/chat': typeof AuthenticatedPlansPlanIdChatRoute
   '/plans/$planId/payees': typeof AuthenticatedPlansPlanIdPayeesRoute
   '/plans/$planId/reflect': typeof AuthenticatedPlansPlanIdReflectRoute
   '/plans/$planId': typeof AuthenticatedPlansPlanIdIndexRoute
+  '/api/v1/plans': typeof ApiV1PlansIndexRoute
   '/plans/$planId/accounts/$accountId': typeof AuthenticatedPlansPlanIdAccountsAccountIdRoute
+  '/api/v1/plans/$planId/accounts': typeof ApiV1PlansPlanIdAccountsRoute
+  '/api/v1/plans/$planId/categories': typeof ApiV1PlansPlanIdCategoriesRoute
+  '/api/v1/plans/$planId/payees': typeof ApiV1PlansPlanIdPayeesRoute
   '/plans/$planId/accounts': typeof AuthenticatedPlansPlanIdAccountsIndexRoute
 }
 export interface FileRoutesById {
@@ -148,12 +190,17 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/dev/sign-in': typeof ApiDevSignInRoute
   '/api/openrouter/callback': typeof ApiOpenrouterCallbackRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/user': typeof ApiV1UserRoute
   '/_authenticated/plans/$planId/chat': typeof AuthenticatedPlansPlanIdChatRoute
   '/_authenticated/plans/$planId/payees': typeof AuthenticatedPlansPlanIdPayeesRoute
   '/_authenticated/plans/$planId/reflect': typeof AuthenticatedPlansPlanIdReflectRoute
   '/_authenticated/plans/$planId/': typeof AuthenticatedPlansPlanIdIndexRoute
+  '/api/v1/plans/': typeof ApiV1PlansIndexRoute
   '/_authenticated/plans/$planId/accounts/$accountId': typeof AuthenticatedPlansPlanIdAccountsAccountIdRoute
+  '/api/v1/plans/$planId/accounts': typeof ApiV1PlansPlanIdAccountsRoute
+  '/api/v1/plans/$planId/categories': typeof ApiV1PlansPlanIdCategoriesRoute
+  '/api/v1/plans/$planId/payees': typeof ApiV1PlansPlanIdPayeesRoute
   '/_authenticated/plans/$planId/accounts/': typeof AuthenticatedPlansPlanIdAccountsIndexRoute
 }
 export interface FileRouteTypes {
@@ -166,12 +213,17 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/dev/sign-in'
     | '/api/openrouter/callback'
+    | '/api/v1/$'
     | '/api/v1/user'
     | '/plans/$planId/chat'
     | '/plans/$planId/payees'
     | '/plans/$planId/reflect'
     | '/plans/$planId/'
+    | '/api/v1/plans/'
     | '/plans/$planId/accounts/$accountId'
+    | '/api/v1/plans/$planId/accounts'
+    | '/api/v1/plans/$planId/categories'
+    | '/api/v1/plans/$planId/payees'
     | '/plans/$planId/accounts/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -181,12 +233,17 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/dev/sign-in'
     | '/api/openrouter/callback'
+    | '/api/v1/$'
     | '/api/v1/user'
     | '/plans/$planId/chat'
     | '/plans/$planId/payees'
     | '/plans/$planId/reflect'
     | '/plans/$planId'
+    | '/api/v1/plans'
     | '/plans/$planId/accounts/$accountId'
+    | '/api/v1/plans/$planId/accounts'
+    | '/api/v1/plans/$planId/categories'
+    | '/api/v1/plans/$planId/payees'
     | '/plans/$planId/accounts'
   id:
     | '__root__'
@@ -198,12 +255,17 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/dev/sign-in'
     | '/api/openrouter/callback'
+    | '/api/v1/$'
     | '/api/v1/user'
     | '/_authenticated/plans/$planId/chat'
     | '/_authenticated/plans/$planId/payees'
     | '/_authenticated/plans/$planId/reflect'
     | '/_authenticated/plans/$planId/'
+    | '/api/v1/plans/'
     | '/_authenticated/plans/$planId/accounts/$accountId'
+    | '/api/v1/plans/$planId/accounts'
+    | '/api/v1/plans/$planId/categories'
+    | '/api/v1/plans/$planId/payees'
     | '/_authenticated/plans/$planId/accounts/'
   fileRoutesById: FileRoutesById
 }
@@ -213,7 +275,12 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiDevSignInRoute: typeof ApiDevSignInRoute
   ApiOpenrouterCallbackRoute: typeof ApiOpenrouterCallbackRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiV1UserRoute: typeof ApiV1UserRoute
+  ApiV1PlansIndexRoute: typeof ApiV1PlansIndexRoute
+  ApiV1PlansPlanIdAccountsRoute: typeof ApiV1PlansPlanIdAccountsRoute
+  ApiV1PlansPlanIdCategoriesRoute: typeof ApiV1PlansPlanIdCategoriesRoute
+  ApiV1PlansPlanIdPayeesRoute: typeof ApiV1PlansPlanIdPayeesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -274,6 +341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenrouterCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/user': {
       id: '/api/v1/user'
       path: '/api/v1/user'
@@ -309,6 +383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlansPlanIdReflectRouteImport
       parentRoute: typeof AuthenticatedPlansPlanIdRoute
     }
+    '/api/v1/plans/': {
+      id: '/api/v1/plans/'
+      path: '/api/v1/plans'
+      fullPath: '/api/v1/plans/'
+      preLoaderRoute: typeof ApiV1PlansIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/plans/$planId/accounts/': {
       id: '/_authenticated/plans/$planId/accounts/'
       path: '/accounts'
@@ -322,6 +403,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/plans/$planId/accounts/$accountId'
       preLoaderRoute: typeof AuthenticatedPlansPlanIdAccountsAccountIdRouteImport
       parentRoute: typeof AuthenticatedPlansPlanIdRoute
+    }
+    '/api/v1/plans/$planId/accounts': {
+      id: '/api/v1/plans/$planId/accounts'
+      path: '/api/v1/plans/$planId/accounts'
+      fullPath: '/api/v1/plans/$planId/accounts'
+      preLoaderRoute: typeof ApiV1PlansPlanIdAccountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/plans/$planId/categories': {
+      id: '/api/v1/plans/$planId/categories'
+      path: '/api/v1/plans/$planId/categories'
+      fullPath: '/api/v1/plans/$planId/categories'
+      preLoaderRoute: typeof ApiV1PlansPlanIdCategoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/plans/$planId/payees': {
+      id: '/api/v1/plans/$planId/payees'
+      path: '/api/v1/plans/$planId/payees'
+      fullPath: '/api/v1/plans/$planId/payees'
+      preLoaderRoute: typeof ApiV1PlansPlanIdPayeesRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -374,7 +476,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiDevSignInRoute: ApiDevSignInRoute,
   ApiOpenrouterCallbackRoute: ApiOpenrouterCallbackRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
   ApiV1UserRoute: ApiV1UserRoute,
+  ApiV1PlansIndexRoute: ApiV1PlansIndexRoute,
+  ApiV1PlansPlanIdAccountsRoute: ApiV1PlansPlanIdAccountsRoute,
+  ApiV1PlansPlanIdCategoriesRoute: ApiV1PlansPlanIdCategoriesRoute,
+  ApiV1PlansPlanIdPayeesRoute: ApiV1PlansPlanIdPayeesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
