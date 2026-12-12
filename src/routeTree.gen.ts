@@ -17,6 +17,7 @@ import { Route as AuthenticatedPlansPlanIdRouteImport } from './routes/_authenti
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiDevSignInRouteImport } from './routes/api/dev/sign-in'
 import { Route as ApiOpenrouterCallbackRouteImport } from './routes/api/openrouter/callback'
+import { Route as ApiV1UserRouteImport } from './routes/api/v1/user'
 import { Route as AuthenticatedPlansPlanIdIndexRouteImport } from './routes/_authenticated/plans/$planId/index'
 import { Route as AuthenticatedPlansPlanIdChatRouteImport } from './routes/_authenticated/plans/$planId/chat'
 import { Route as AuthenticatedPlansPlanIdPayeesRouteImport } from './routes/_authenticated/plans/$planId/payees'
@@ -64,6 +65,11 @@ const ApiOpenrouterCallbackRoute = ApiOpenrouterCallbackRouteImport.update({
   path: '/api/openrouter/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1UserRoute = ApiV1UserRouteImport.update({
+  id: '/api/v1/user',
+  path: '/api/v1/user',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedPlansPlanIdIndexRoute =
   AuthenticatedPlansPlanIdIndexRouteImport.update({
     id: '/',
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/dev/sign-in': typeof ApiDevSignInRoute
   '/api/openrouter/callback': typeof ApiOpenrouterCallbackRoute
+  '/api/v1/user': typeof ApiV1UserRoute
   '/plans/$planId/chat': typeof AuthenticatedPlansPlanIdChatRoute
   '/plans/$planId/payees': typeof AuthenticatedPlansPlanIdPayeesRoute
   '/plans/$planId/reflect': typeof AuthenticatedPlansPlanIdReflectRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/dev/sign-in': typeof ApiDevSignInRoute
   '/api/openrouter/callback': typeof ApiOpenrouterCallbackRoute
+  '/api/v1/user': typeof ApiV1UserRoute
   '/plans/$planId/chat': typeof AuthenticatedPlansPlanIdChatRoute
   '/plans/$planId/payees': typeof AuthenticatedPlansPlanIdPayeesRoute
   '/plans/$planId/reflect': typeof AuthenticatedPlansPlanIdReflectRoute
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/dev/sign-in': typeof ApiDevSignInRoute
   '/api/openrouter/callback': typeof ApiOpenrouterCallbackRoute
+  '/api/v1/user': typeof ApiV1UserRoute
   '/_authenticated/plans/$planId/chat': typeof AuthenticatedPlansPlanIdChatRoute
   '/_authenticated/plans/$planId/payees': typeof AuthenticatedPlansPlanIdPayeesRoute
   '/_authenticated/plans/$planId/reflect': typeof AuthenticatedPlansPlanIdReflectRoute
@@ -157,6 +166,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/dev/sign-in'
     | '/api/openrouter/callback'
+    | '/api/v1/user'
     | '/plans/$planId/chat'
     | '/plans/$planId/payees'
     | '/plans/$planId/reflect'
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/dev/sign-in'
     | '/api/openrouter/callback'
+    | '/api/v1/user'
     | '/plans/$planId/chat'
     | '/plans/$planId/payees'
     | '/plans/$planId/reflect'
@@ -187,6 +198,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/dev/sign-in'
     | '/api/openrouter/callback'
+    | '/api/v1/user'
     | '/_authenticated/plans/$planId/chat'
     | '/_authenticated/plans/$planId/payees'
     | '/_authenticated/plans/$planId/reflect'
@@ -201,6 +213,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiDevSignInRoute: typeof ApiDevSignInRoute
   ApiOpenrouterCallbackRoute: typeof ApiOpenrouterCallbackRoute
+  ApiV1UserRoute: typeof ApiV1UserRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -259,6 +272,13 @@ declare module '@tanstack/react-router' {
       path: '/api/openrouter/callback'
       fullPath: '/api/openrouter/callback'
       preLoaderRoute: typeof ApiOpenrouterCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/user': {
+      id: '/api/v1/user'
+      path: '/api/v1/user'
+      fullPath: '/api/v1/user'
+      preLoaderRoute: typeof ApiV1UserRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/plans/$planId/': {
@@ -354,6 +374,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiDevSignInRoute: ApiDevSignInRoute,
   ApiOpenrouterCallbackRoute: ApiOpenrouterCallbackRoute,
+  ApiV1UserRoute: ApiV1UserRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
