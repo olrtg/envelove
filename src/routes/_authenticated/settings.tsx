@@ -1,14 +1,44 @@
 import { useState } from 'react'
-import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
+import {
+  ClientOnly,
+  createFileRoute,
+  Link,
+  useRouter,
+} from '@tanstack/react-router'
 import {
   ArrowLeft,
   ArrowUpRight,
+  Check,
+  Copy,
+  KeyRound,
   Link2,
   Monitor,
   Moon,
   Sun,
 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '#/components/ui/alert-dialog'
 import { Button } from '#/components/ui/button'
+import { Input } from '#/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '#/components/ui/input-group'
+import {
+  createApiKey,
+  deleteApiKey,
+  listApiKeys,
+} from '#/features/api-keys/api-keys.functions'
 import { Badge } from '#/components/ui/badge'
 import {
   Card,
@@ -34,7 +64,12 @@ import {
 } from '#/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { Checkbox } from '#/components/ui/checkbox'
-import { Field, FieldDescription, FieldLabel } from '#/components/ui/field'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '#/components/ui/field'
 import {
   setSingleKeyShortcuts,
   useSingleKeyShortcuts,
@@ -58,7 +93,13 @@ export const Route = createFileRoute('/_authenticated/settings')({
         : undefined,
     connection: search.connection === 'failed' ? 'failed' : undefined,
   }),
-  loader: () => getAccountConnection(),
+  loader: async () => {
+    const [connection, apiKeys] = await Promise.all([
+      getAccountConnection(),
+      listApiKeys(),
+    ])
+    return { ...connection, apiKeys }
+  },
   component: AccountSettings,
 })
 
@@ -173,6 +214,7 @@ function AccountSettings() {
           </p>
         )}
       </section>
+      <ApiKeysSection />
       {fromChat && (
         <Link
           to="/plans/$planId/chat"
@@ -185,6 +227,215 @@ function AccountSettings() {
         </Link>
       )}
     </main>
+  )
+}
+
+function ApiKeysSection() {
+  const { apiKeys } = Route.useLoaderData()
+  const router = useRouter()
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [created, setCreated] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  async function create(event: React.FormEvent) {
+    event.preventDefault()
+    if (!name.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      const { key } = await createApiKey({ data: { name } })
+      setCreated(key)
+      setCopied(false)
+      setName('')
+      await router.invalidate()
+    } catch {
+      setError(m.settings_api_create_failed())
+    } finally {
+      setBusy(false)
+    }
+  }
+  const dates = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' })
+  return (
+    <section aria-labelledby="api-keys-title" className="flex flex-col gap-4">
+      <div>
+        <h2 id="api-keys-title" className="font-heading text-xl font-semibold">
+          {m.settings_api_title()}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {m.settings_api_description()}
+        </p>
+      </div>
+      {created ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{m.settings_api_created_title()}</CardTitle>
+            <CardDescription>
+              {m.settings_api_created_description()}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <InputGroup>
+              <InputGroupInput
+                readOnly
+                aria-label={m.settings_api_key_label()}
+                className="font-mono text-xs"
+                value={created}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              {window.isSecureContext && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    aria-label={
+                      copied ? m.settings_api_copied() : m.settings_api_copy()
+                    }
+                    size="icon-xs"
+                    onClick={() => {
+                      // eslint-disable-next-line no-restricted-syntax -- guarded by isSecureContext above
+                      void navigator.clipboard
+                        .writeText(created)
+                        .then(() => setCopied(true))
+                    }}
+                  >
+                    {copied ? <Check /> : <Copy />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
+          </CardContent>
+          <CardFooter className="justify-end">
+            <Button onClick={() => setCreated(null)}>{m.common_done()}</Button>
+          </CardFooter>
+        </Card>
+      ) : (
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(event) => void create(event)}
+        >
+          <Field className="w-full max-w-xs">
+            <FieldLabel htmlFor="api-key-name">
+              {m.settings_api_name_label()}
+            </FieldLabel>
+            <Input
+              id="api-key-name"
+              maxLength={32}
+              placeholder={m.settings_api_name_placeholder()}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
+          <Button type="submit" disabled={busy || !name.trim()}>
+            <KeyRound data-icon="inline-start" />
+            {m.settings_api_create()}
+          </Button>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {apiKeys.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {m.settings_api_empty()}
+        </p>
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {apiKeys.map((key) => (
+            <li
+              key={key.id}
+              className="flex flex-wrap items-center justify-between gap-3 p-4"
+            >
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="flex flex-wrap items-baseline gap-x-2 font-medium">
+                  <span className="break-all">{key.name}</span>
+                  {key.start && (
+                    <code className="font-mono text-xs text-muted-foreground">
+                      {key.start}…
+                    </code>
+                  )}
+                </p>
+                {/* Dates follow the browser's time zone, not the server's. */}
+                <ClientOnly>
+                  <p className="text-xs text-muted-foreground">
+                    {m.settings_api_created_on({
+                      date: dates.format(key.createdAt),
+                    })}
+                    {' · '}
+                    {key.lastUsedAt
+                      ? m.settings_api_last_used({
+                          date: dates.format(key.lastUsedAt),
+                        })
+                      : m.settings_api_never_used()}
+                  </p>
+                </ClientOnly>
+              </div>
+              <RevokeApiKey id={key.id} name={key.name} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function RevokeApiKey({ id, name }: { id: string; name: string }) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function revoke() {
+    setBusy(true)
+    setError('')
+    try {
+      await deleteApiKey({ data: { id } })
+      await router.invalidate()
+      setOpen(false)
+    } catch {
+      setError(m.settings_api_revoke_failed())
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) {
+          setOpen(next)
+          setError('')
+        }
+      }}
+    >
+      <AlertDialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          {m.settings_api_revoke()}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="break-all">
+            {m.settings_api_revoke_title({ name })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {m.settings_api_revoke_description()}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {error && <FieldError>{error}</FieldError>}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>
+            {m.common_cancel()}
+          </AlertDialogCancel>
+          <Button
+            variant="destructive"
+            disabled={busy}
+            onClick={() => void revoke()}
+          >
+            {m.settings_api_revoke()}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
