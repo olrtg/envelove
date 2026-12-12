@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { db } from '#/db'
-import { session, user } from '#/db/auth-schema'
+import { apikey, session, user } from '#/db/auth-schema'
 
 // Lowercased, like the emails better-auth stores.
 export function allowedEmails() {
@@ -16,8 +16,11 @@ export function emailAllowed(email: unknown) {
   )
 }
 
-export function revokeSessions(userId: string) {
+// Signs the user out everywhere and deletes their API keys, so adding the
+// address back later doesn't bring old keys back to life.
+export function revokeAccess(userId: string) {
   db.delete(session).where(eq(session.userId, userId)).run()
+  db.delete(apikey).where(eq(apikey.referenceId, userId)).run()
 }
 
 // The allowlist is applied on restart. Revoke even if none of the removed
@@ -28,7 +31,7 @@ export default function revokeDisallowedSessions() {
       .select({ id: user.id, email: user.email })
       .from(user)
       .all()) {
-      if (!emailAllowed(row.email)) revokeSessions(row.id)
+      if (!emailAllowed(row.email)) revokeAccess(row.id)
     }
   })
 }

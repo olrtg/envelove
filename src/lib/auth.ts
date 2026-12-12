@@ -1,4 +1,6 @@
+import { apiKey } from '@better-auth/api-key'
 import { betterAuth } from 'better-auth'
+import { sql } from 'drizzle-orm'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { emailOTP } from 'better-auth/plugins'
@@ -7,9 +9,45 @@ import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { db } from '#/db'
 import * as schema from '#/db/schema'
 import { insertPlan } from '#/features/plans/plans.server'
-import { emailAllowed, revokeSessions } from '#/lib/auth-allowlist.server'
+import { emailAllowed, revokeAccess } from '#/lib/auth-allowlist.server'
 import { sendSignInCodeEmail } from '#/lib/email.server'
 import { m } from '#/paraglide/messages'
+
+const hour = 60 * 60 * 1000
+
+// Self-hosters opt in to a per-key limit on /api/v1 requests; unset means none.
+const apiRateLimit = parseApiRateLimit(process.env.API_RATE_LIMIT_PER_HOUR)
+
+function parseApiRateLimit(value: string | undefined) {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+  if (!/^[1-9]\d*$/.test(trimmed)) {
+    throw new Error(
+      'API_RATE_LIMIT_PER_HOUR must be a positive whole number, or unset for no limit.',
+    )
+  }
+  return Number(trimmed)
+}
+
+// The plugin copies the limit onto each key when it is created, so bring keys
+// made under an older setting up to date before checking one.
+export function verifyApiKey(key: string) {
+  if (apiRateLimit !== null) {
+    db.update(schema.apikey)
+      .set({
+        rateLimitEnabled: true,
+        rateLimitMax: apiRateLimit,
+        rateLimitTimeWindow: hour,
+      })
+      .where(
+        sql`${schema.apikey.rateLimitEnabled} is not 1
+        or ${schema.apikey.rateLimitMax} is not ${apiRateLimit}
+        or ${schema.apikey.rateLimitTimeWindow} is not ${hour}`,
+      )
+      .run()
+  }
+  return auth.api.verifyApiKey({ body: { key } })
+}
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -55,7 +93,7 @@ export const auth = betterAuth({
         ctx.context.session &&
         !emailAllowed(ctx.context.session.user.email)
       ) {
-        revokeSessions(ctx.context.session.user.id)
+        revokeAccess(ctx.context.session.user.id)
         return ctx.json(null)
       }
     }),
@@ -86,6 +124,19 @@ export const auth = betterAuth({
         await sendSignInCodeEmail({ email, otp })
       },
       storeOTP: 'hashed',
+    }),
+    // Keys for scripts calling /api/v1. The plugin's own HTTP endpoints stay
+    // blocked by the before hook; Settings manages keys through auth.api.
+    apiKey({
+      defaultPrefix: 'envelove_',
+      requireName: true,
+      // The prefix plus 4 characters, so Settings can tell keys apart.
+      startingCharactersConfig: { charactersLength: 13 },
+      rateLimit: {
+        enabled: apiRateLimit !== null,
+        timeWindow: hour,
+        maxRequests: apiRateLimit ?? undefined,
+      },
     }),
     tanstackStartCookies(),
   ],

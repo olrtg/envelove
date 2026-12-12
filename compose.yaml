@@ -16,6 +16,7 @@ services:
       AUTH_ALLOWED_EMAILS: ${AUTH_ALLOWED_EMAILS:?List allowed addresses in .env}
       RESEND_API_KEY: ${RESEND_API_KEY:?Set your Resend key in .env}
       AUTH_EMAIL_FROM: ${AUTH_EMAIL_FROM:?Set your verified sender in .env}
+      API_RATE_LIMIT_PER_HOUR: ${API_RATE_LIMIT_PER_HOUR:-}
     healthcheck:
       test:
         [

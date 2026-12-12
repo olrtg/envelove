@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
+    "@better-auth/api-key": "1.6.25",
     "@dnd-kit/abstract": "^0.5.0",
     "@dnd-kit/dom": "^0.5.0",
     "@dnd-kit/helpers": "^0.5.0",
