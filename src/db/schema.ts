@@ -327,6 +327,9 @@ export const transactions = sqliteTable(
     interestCharge: integer('interest_charge', { mode: 'boolean' })
       .notNull()
       .default(false),
+    // A script's own ID for the Transaction, such as its bank's ID, so sending
+    // it again doesn't add it twice. Unique within an Account.
+    importId: text('import_id'),
     // Who added it; null for imported Transactions and those added before
     // Plans could be shared.
     createdByUserId: text('created_by_user_id').references(() => user.id, {
@@ -349,6 +352,9 @@ export const transactions = sqliteTable(
     index('transactions_category_id_idx').on(table.categoryId),
     index('transactions_payee_id_idx').on(table.payeeId),
     index('transactions_transfer_id_idx').on(table.transferId),
+    uniqueIndex('transactions_account_id_import_id_unique')
+      .on(table.accountId, table.importId)
+      .where(sql`${table.importId} is not null`),
     uniqueIndex('transactions_transfer_id_side_unique').on(
       table.transferId,
       table.transferSide,

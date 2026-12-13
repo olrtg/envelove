@@ -1,0 +1,2 @@
+ALTER TABLE `transactions` ADD `import_id` text;--> statement-breakpoint
+CREATE UNIQUE INDEX `transactions_account_id_import_id_unique` ON `transactions` (`account_id`,`import_id`) WHERE "transactions"."import_id" is not null;

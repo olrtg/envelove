@@ -322,11 +322,13 @@ export function insertOwnedTransaction({
   accountId,
   ownerId,
   today,
+  importId = null,
   ...fields
 }: TransactionMutationFields & {
   accountId: string
   ownerId: string
   today: string
+  importId?: string | null
 }): MutationResult {
   return db.transaction(
     (tx) => {
@@ -364,6 +366,7 @@ export function insertOwnedTransaction({
             memo: fields.memo,
             amount: fields.amount,
             cleared: fields.cleared,
+            importId,
             createdByUserId: ownerId,
           })
           .returning()
@@ -429,6 +432,7 @@ export function insertOwnedTransaction({
             memo: fields.memo,
             amount: fields.amount,
             cleared: fields.cleared,
+            importId,
             createdAt: now,
             updatedAt: now,
             createdByUserId: ownerId,
@@ -590,6 +594,7 @@ export function updateOwnedTransaction({
           .update(transactions)
           .set({
             accountId: destinationAccount.id,
+            importId: importIdIn(destinationAccount.id),
             categoryId: fields.categoryId,
             payeeId: resolvedPayee.payeeId,
             transferId: null,
@@ -663,6 +668,7 @@ export function updateOwnedTransaction({
         .update(transactions)
         .set({
           accountId: destinationAccount.id,
+          importId: importIdIn(destinationAccount.id),
           categoryId: sideCategories.account,
           payeeId: null,
           transferSide: side,
@@ -917,6 +923,7 @@ function updateOrdinaryTransaction({
       .update(transactions)
       .set({
         accountId: destinationAccount.id,
+        importId: importIdIn(destinationAccount.id),
         categoryId: fields.categoryId,
         payeeId: resolvedPayee.payeeId,
         date: fields.date,
@@ -984,6 +991,7 @@ function updateOrdinaryTransaction({
     .update(transactions)
     .set({
       accountId: destinationAccount.id,
+      importId: importIdIn(destinationAccount.id),
       categoryId: sideCategories.account,
       payeeId: null,
       transferId,
@@ -1200,6 +1208,17 @@ function addLoanInterestCharge(
     })
     .returning()
     .all()
+}
+
+// Keeps a Transaction's import ID when it moves to another Account, unless
+// that Account already has a Transaction with the same ID.
+function importIdIn(accountId: string) {
+  return sql`case when exists (
+    select 1 from ${transactions} as other
+    where other.account_id = ${accountId}
+      and other.import_id = ${transactions.importId}
+      and other.id <> ${transactions.id}
+  ) then null else ${transactions.importId} end`
 }
 
 function findOwnedAccount(

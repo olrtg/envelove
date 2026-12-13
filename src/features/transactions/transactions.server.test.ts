@@ -1256,3 +1256,91 @@ test('pages tied dates without losing rows, filtering away old matches, or trunc
     [ids[0]],
   )
 })
+
+test('moving an imported Transaction keeps its import ID unless the new Account already has it', () => {
+  const importId = 'YNAB:-5000:2026-08-01:1'
+  db.insert(transactions)
+    .values([
+      {
+        id: 'imported-checking',
+        accountId: 'checking',
+        date: '2026-08-01',
+        amount: -5_000,
+        importId,
+      },
+      {
+        id: 'imported-cash',
+        accountId: 'cash',
+        date: '2026-08-01',
+        amount: -5_000,
+        importId,
+      },
+      {
+        id: 'imported-unique',
+        accountId: 'cash',
+        date: '2026-08-01',
+        amount: -7_000,
+        importId: 'bank-7',
+      },
+    ])
+    .run()
+  const importIdOf = (id: string) =>
+    db
+      .select({ importId: transactions.importId })
+      .from(transactions)
+      .where(eq(transactions.id, id))
+      .get()?.importId
+  const move = (
+    id: string,
+    amount: number,
+    accountId: string,
+    payee: Parameters<typeof updateOwnedTransaction>[0]['payee'],
+  ) =>
+    updateOwnedTransaction({
+      id,
+      accountId,
+      ownerId: 'user',
+      today,
+      confirmUnlink: false,
+      categoryId: null,
+      date: '2026-08-01',
+      payee,
+      memo: null,
+      amount,
+      cleared: false,
+    })
+
+  assert.equal(
+    move('imported-unique', -7_000, 'savings', {
+      kind: 'ordinary',
+      payeeId: null,
+    }).status,
+    'ok',
+  )
+  assert.equal(importIdOf('imported-unique'), 'bank-7')
+
+  assert.equal(
+    move('imported-cash', -5_000, 'checking', {
+      kind: 'ordinary',
+      payeeId: null,
+    }).status,
+    'ok',
+  )
+  assert.equal(importIdOf('imported-cash'), null)
+  assert.equal(importIdOf('imported-checking'), importId)
+
+  // Turning it into a Transfer from another Account takes the same path.
+  db.update(transactions)
+    .set({ accountId: 'cash', importId })
+    .where(eq(transactions.id, 'imported-cash'))
+    .run()
+  assert.equal(
+    move('imported-cash', -5_000, 'checking', {
+      kind: 'transfer',
+      accountId: 'savings',
+    }).status,
+    'ok',
+  )
+  assert.equal(importIdOf('imported-cash'), null)
+  assert.equal(importIdOf('imported-checking'), importId)
+})
