@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm'
+import type { z } from 'zod'
 
 import { db } from '#/db'
 import { user } from '#/db/schema'
@@ -86,11 +87,12 @@ type RouteArgs = { request: Request; params: Record<string, string> }
 
 export function apiRoute(
   handler: (args: RouteArgs & { user: ApiUser }) => unknown,
+  { status = 200 }: { status?: number } = {},
 ) {
   return async (args: RouteArgs) => {
     try {
       const owner = await requireApiUser(args.request)
-      return json({ data: await handler({ ...args, user: owner }) })
+      return json({ data: await handler({ ...args, user: owner }) }, { status })
     } catch (error) {
       if (error instanceof ApiError) {
         return json(
@@ -124,3 +126,30 @@ export const notFound = () =>
     { error: { code: 'not_found', message: 'No such API path.' } },
     { status: 404 },
   )
+
+function parse<T>(schema: z.ZodType<T>, value: unknown) {
+  const result = schema.safeParse(value)
+  if (result.success) return result.data
+  // Zod always reports at least one issue on failure.
+  const issue = result.error.issues[0]
+  const path = issue.path.join('.')
+  throw new ApiError(
+    400,
+    'invalid_request',
+    path ? `${path}: ${issue.message}` : issue.message,
+  )
+}
+
+export async function readBody<T>(request: Request, schema: z.ZodType<T>) {
+  let value: unknown
+  try {
+    value = await request.json()
+  } catch {
+    throw new ApiError(400, 'invalid_json', 'The request body must be JSON.')
+  }
+  return parse(schema, value)
+}
+
+export function readQuery<T>(request: Request, schema: z.ZodType<T>) {
+  return parse(schema, Object.fromEntries(new URL(request.url).searchParams))
+}

@@ -29,6 +29,8 @@ import { Route as AuthenticatedPlansPlanIdAccountsAccountIdRouteImport } from '.
 import { Route as ApiV1PlansPlanIdAccountsRouteImport } from './routes/api/v1/plans/$planId/accounts'
 import { Route as ApiV1PlansPlanIdCategoriesRouteImport } from './routes/api/v1/plans/$planId/categories'
 import { Route as ApiV1PlansPlanIdPayeesRouteImport } from './routes/api/v1/plans/$planId/payees'
+import { Route as ApiV1PlansPlanIdTransactionsIndexRouteImport } from './routes/api/v1/plans/$planId/transactions/index'
+import { Route as ApiV1PlansPlanIdTransactionsTransactionIdRouteImport } from './routes/api/v1/plans/$planId/transactions/$transactionId'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -138,6 +140,18 @@ const ApiV1PlansPlanIdPayeesRoute = ApiV1PlansPlanIdPayeesRouteImport.update({
   path: '/api/v1/plans/$planId/payees',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1PlansPlanIdTransactionsIndexRoute =
+  ApiV1PlansPlanIdTransactionsIndexRouteImport.update({
+    id: '/api/v1/plans/$planId/transactions/',
+    path: '/api/v1/plans/$planId/transactions/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1PlansPlanIdTransactionsTransactionIdRoute =
+  ApiV1PlansPlanIdTransactionsTransactionIdRouteImport.update({
+    id: '/api/v1/plans/$planId/transactions/$transactionId',
+    path: '/api/v1/plans/$planId/transactions/$transactionId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -159,6 +173,8 @@ export interface FileRoutesByFullPath {
   '/api/v1/plans/$planId/categories': typeof ApiV1PlansPlanIdCategoriesRoute
   '/api/v1/plans/$planId/payees': typeof ApiV1PlansPlanIdPayeesRoute
   '/plans/$planId/accounts/': typeof AuthenticatedPlansPlanIdAccountsIndexRoute
+  '/api/v1/plans/$planId/transactions/$transactionId': typeof ApiV1PlansPlanIdTransactionsTransactionIdRoute
+  '/api/v1/plans/$planId/transactions/': typeof ApiV1PlansPlanIdTransactionsIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -179,6 +195,8 @@ export interface FileRoutesByTo {
   '/api/v1/plans/$planId/categories': typeof ApiV1PlansPlanIdCategoriesRoute
   '/api/v1/plans/$planId/payees': typeof ApiV1PlansPlanIdPayeesRoute
   '/plans/$planId/accounts': typeof AuthenticatedPlansPlanIdAccountsIndexRoute
+  '/api/v1/plans/$planId/transactions/$transactionId': typeof ApiV1PlansPlanIdTransactionsTransactionIdRoute
+  '/api/v1/plans/$planId/transactions': typeof ApiV1PlansPlanIdTransactionsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -202,6 +220,8 @@ export interface FileRoutesById {
   '/api/v1/plans/$planId/categories': typeof ApiV1PlansPlanIdCategoriesRoute
   '/api/v1/plans/$planId/payees': typeof ApiV1PlansPlanIdPayeesRoute
   '/_authenticated/plans/$planId/accounts/': typeof AuthenticatedPlansPlanIdAccountsIndexRoute
+  '/api/v1/plans/$planId/transactions/$transactionId': typeof ApiV1PlansPlanIdTransactionsTransactionIdRoute
+  '/api/v1/plans/$planId/transactions/': typeof ApiV1PlansPlanIdTransactionsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -225,6 +245,8 @@ export interface FileRouteTypes {
     | '/api/v1/plans/$planId/categories'
     | '/api/v1/plans/$planId/payees'
     | '/plans/$planId/accounts/'
+    | '/api/v1/plans/$planId/transactions/$transactionId'
+    | '/api/v1/plans/$planId/transactions/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -245,6 +267,8 @@ export interface FileRouteTypes {
     | '/api/v1/plans/$planId/categories'
     | '/api/v1/plans/$planId/payees'
     | '/plans/$planId/accounts'
+    | '/api/v1/plans/$planId/transactions/$transactionId'
+    | '/api/v1/plans/$planId/transactions'
   id:
     | '__root__'
     | '/_authenticated'
@@ -267,6 +291,8 @@ export interface FileRouteTypes {
     | '/api/v1/plans/$planId/categories'
     | '/api/v1/plans/$planId/payees'
     | '/_authenticated/plans/$planId/accounts/'
+    | '/api/v1/plans/$planId/transactions/$transactionId'
+    | '/api/v1/plans/$planId/transactions/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -281,6 +307,8 @@ export interface RootRouteChildren {
   ApiV1PlansPlanIdAccountsRoute: typeof ApiV1PlansPlanIdAccountsRoute
   ApiV1PlansPlanIdCategoriesRoute: typeof ApiV1PlansPlanIdCategoriesRoute
   ApiV1PlansPlanIdPayeesRoute: typeof ApiV1PlansPlanIdPayeesRoute
+  ApiV1PlansPlanIdTransactionsTransactionIdRoute: typeof ApiV1PlansPlanIdTransactionsTransactionIdRoute
+  ApiV1PlansPlanIdTransactionsIndexRoute: typeof ApiV1PlansPlanIdTransactionsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -425,6 +453,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1PlansPlanIdPayeesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/plans/$planId/transactions/': {
+      id: '/api/v1/plans/$planId/transactions/'
+      path: '/api/v1/plans/$planId/transactions'
+      fullPath: '/api/v1/plans/$planId/transactions/'
+      preLoaderRoute: typeof ApiV1PlansPlanIdTransactionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/plans/$planId/transactions/$transactionId': {
+      id: '/api/v1/plans/$planId/transactions/$transactionId'
+      path: '/api/v1/plans/$planId/transactions/$transactionId'
+      fullPath: '/api/v1/plans/$planId/transactions/$transactionId'
+      preLoaderRoute: typeof ApiV1PlansPlanIdTransactionsTransactionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -482,6 +524,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1PlansPlanIdAccountsRoute: ApiV1PlansPlanIdAccountsRoute,
   ApiV1PlansPlanIdCategoriesRoute: ApiV1PlansPlanIdCategoriesRoute,
   ApiV1PlansPlanIdPayeesRoute: ApiV1PlansPlanIdPayeesRoute,
+  ApiV1PlansPlanIdTransactionsTransactionIdRoute:
+    ApiV1PlansPlanIdTransactionsTransactionIdRoute,
+  ApiV1PlansPlanIdTransactionsIndexRoute:
+    ApiV1PlansPlanIdTransactionsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
