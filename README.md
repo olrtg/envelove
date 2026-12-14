@@ -77,7 +77,7 @@ Sign in and compare a known account, transaction, and balance with the backup da
 ## Upgrade or roll back
 
 1. Make and verify a backup as above, and record the current Git revision. Plan for brief downtime.
-2. Fetch the version you want (`git fetch --tags origin`, then `git checkout <tag-or-commit>`). Review configuration changes against `.env.example`; do not replace `.env`.
+2. Fetch the version you want (`git fetch --tags origin`, then `git checkout <tag-or-commit>`). Review configuration changes against `.env.example`; do not replace `.env`. Releases are tagged `vX.Y.Z` using semantic versioning: a major bump (a minor bump while the version starts with `0.`) means the upgrade needs more than these steps, such as a new required setting, so read its release notes first.
 3. Run `docker compose build --pull` then `docker compose up -d --wait`. The replacement container mounts the same `data/` and runs pending migrations. A migration failure prevents the server from starting.
 4. Check `docker compose ps`, sign in, and open a known budget. To roll back, return to the previous revision **and restore its matching pre-upgrade backup**. Do not run an older app against a newer schema. Changes made since the backup will not be present in the restored copy.
 
