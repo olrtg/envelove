@@ -172,7 +172,7 @@ export function BulkTransactionBar({
       <section
         aria-label={m.transactions_bulk_actions_label()}
         aria-busy={busy}
-        className="fixed inset-x-2 bottom-3 z-20 mx-auto flex w-fit max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-1 rounded-xl border bg-background p-2 shadow-lg md:left-(--sidebar-width)"
+        className="fixed inset-x-2 bottom-3 z-20 animate-in fade-in-0 slide-in-from-bottom-2 duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:slide-in-from-bottom-0 mx-auto flex w-fit max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-1 rounded-xl border bg-background p-2 shadow-lg md:left-(--sidebar-width)"
       >
         <span role="status" className="px-2 text-sm font-medium">
           {m.transactions_bulk_selected({ count })}

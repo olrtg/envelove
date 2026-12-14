@@ -111,6 +111,7 @@ export function TargetPanel({
   const hidden = useAmountsHidden()
   const money = useMoney(currency)
   const mobile = useIsMobile()
+  const [sheetOpen, setSheetOpen] = useState(true)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -317,13 +318,14 @@ export function TargetPanel({
   )
   if (mobile)
     return (
-      <Sheet
-        open
-        onOpenChange={(open) => {
-          if (!open) onClose()
-        }}
-      >
-        <SheetContent className="overflow-y-auto data-[side=right]:w-[min(100%,24rem)]">
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent
+          className="overflow-y-auto data-[side=right]:w-[min(100%,24rem)]"
+          // Unmount only after the slide-out finishes, so closing animates.
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget && !sheetOpen) onClose()
+          }}
+        >
           <SheetHeader>
             <SheetDescription>{subtitle}</SheetDescription>
             <SheetTitle>{category.name}</SheetTitle>

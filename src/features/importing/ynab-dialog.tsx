@@ -57,7 +57,8 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
     file: File
     summary: ReturnType<typeof prepareYnabSnapshot>['summary']
   } | null>(null)
-  const [busy, setBusy] = useState(false),
+  const [open, setOpen] = useState(true),
+    [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [country, setCountry] = useState<CountryCode | ''>('')
   const summary = selection?.summary
@@ -130,12 +131,18 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
   }
   return (
     <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) onClose()
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !busy) setOpen(false)
       }}
     >
-      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-lg">
+      <DialogContent
+        className="flex max-h-[90dvh] flex-col sm:max-w-lg"
+        // Unmount only after the exit animation finishes, so closing animates.
+        onAnimationEnd={(e) => {
+          if (e.target === e.currentTarget && !open) onClose()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{m.importing_title()}</DialogTitle>
           <DialogDescription>{m.importing_description()}</DialogDescription>
@@ -302,7 +309,11 @@ export default function YnabDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" disabled={busy} onClick={onClose}>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => setOpen(false)}
+          >
             {m.common_cancel()}
           </Button>
           <Button

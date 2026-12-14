@@ -147,6 +147,14 @@
   }
 }
 
+/* Registered so a row's saved highlight can transition on its own duration,
+   apart from the row's hover and selection background. */
+@property --row-highlight {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
 [data-slot='dropdown-menu-content'],
 [data-slot='dropdown-menu-sub-content'],
 [data-slot='context-menu-content'],

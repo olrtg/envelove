@@ -1528,8 +1528,10 @@ const TransactionRow = memo(function TransactionRow({
   return (
     <TableRow
       className={cn(
-        'transition-colors duration-1000 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-2 max-md:px-4 max-md:py-3 max-md:[&>td]:p-0',
-        highlighted && 'bg-primary/10',
+        // Hover and selection change fast; the saved highlight fades over 1s.
+        'bg-[linear-gradient(var(--row-highlight),var(--row-highlight))] transition-[background-color,--row-highlight] duration-[150ms,1000ms] max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-2 max-md:px-4 max-md:py-3 max-md:[&>td]:p-0',
+        highlighted &&
+          '[--row-highlight:color-mix(in_oklab,var(--color-primary)_10%,transparent)]',
       )}
       data-transaction-id={transaction.id}
       data-state={checked ? 'selected' : undefined}

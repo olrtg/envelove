@@ -671,7 +671,7 @@ function AccountGroupList({
             )}
           </SidebarMenuButton>
         </CollapsibleTrigger>
-        <CollapsibleContent>
+        <CollapsibleContent className="overflow-hidden duration-200 data-open:animate-collapsible-down data-closed:animate-collapsible-up">
           <AccountList
             accounts={accounts}
             activeAccountId={activeAccountId}
