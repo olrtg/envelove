@@ -29,6 +29,7 @@
   "settings_back_to_chat": "Back to budget chat",
   "settings_api_title": "API keys",
   "settings_api_description": "Let scripts and automations read and change your Plans. A key can do anything you can, so keep it private.",
+  "settings_api_guide": "Read the API guide",
   "settings_api_name_label": "Key name",
   "settings_api_name_placeholder": "Bank sync",
   "settings_api_create": "Create key",

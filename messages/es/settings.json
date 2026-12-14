@@ -29,6 +29,7 @@
   "settings_back_to_chat": "Volver al chat del presupuesto",
   "settings_api_title": "Claves de API",
   "settings_api_description": "Permite que scripts y automatizaciones lean y cambien tus Planes. Una clave puede hacer todo lo que tú puedes, así que mantenla en privado.",
+  "settings_api_guide": "Lee la guía de la API",
   "settings_api_name_label": "Nombre de la clave",
   "settings_api_name_placeholder": "Sincronización bancaria",
   "settings_api_create": "Crear clave",

@@ -11,6 +11,9 @@ export function releaseUrl(releaseVersion: string) {
 
 export const upgradeStepsUrl = `https://github.com/${repository}#upgrade-or-roll-back`
 
+// The guide as of this build's release, so it matches the routes it serves.
+export const apiGuideUrl = `https://github.com/${repository}/blob/v${appVersion}/docs/features/rest-api.md`
+
 // Accepts X.Y.Z with an optional leading v, as in release tags.
 export function parseVersion(value: string) {
   const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(value.trim())

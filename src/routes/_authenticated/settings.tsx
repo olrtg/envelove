@@ -76,6 +76,7 @@ import {
 } from '#/features/shortcuts/app-hotkeys'
 import { saveAccountLocale } from '#/lib/locale.functions'
 import {
+  apiGuideUrl,
   appVersion,
   isBreakingUpgrade,
   compareVersions,
@@ -344,7 +345,15 @@ function ApiKeysSection() {
           {m.settings_api_title()}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {m.settings_api_description()}
+          {m.settings_api_description()}{' '}
+          <a
+            href={apiGuideUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            {m.settings_api_guide()}
+          </a>
         </p>
       </div>
       {created ? (
