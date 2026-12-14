@@ -2,6 +2,12 @@
 
 `pnpm release X.Y.Z` writes each section from the commit subjects since the last release, skipping commits that start with Test or Document, then tags and publishes the release. Envelove shows the sections between someone's last seen version and the running version in a "What's new" dialog after an upgrade.
 
+## 0.2.1
+
+- Smooth out panel, dialog, and row animations
+- Skip Outflow on Tab for income to Ready to Assign
+- Link the REST API guide from the API keys settings
+
 ## 0.2.0
 
 - Show the running version and what's new after an upgrade
