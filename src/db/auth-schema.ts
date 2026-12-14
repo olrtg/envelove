@@ -13,6 +13,8 @@ export const user = sqliteTable('user', {
   locale: text('locale'),
   // light, dark, or system; null follows the system.
   theme: text('theme'),
+  // The newest Envelove version whose "What's new" the user has seen.
+  lastSeenVersion: text('last_seen_version'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .notNull(),

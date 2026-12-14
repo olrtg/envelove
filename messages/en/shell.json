@@ -23,5 +23,8 @@
   "shell_account_load_failed_reason": "The Account may not exist, or the request may have failed.",
   "shell_try_again": "Try again",
   "shell_your_plans": "Your plans",
-  "shell_shared_plans": "Shared with you"
+  "shell_shared_plans": "Shared with you",
+  "shell_whats_new_title": "What's new in Envelove {version}",
+  "shell_whats_new_description": "This server was updated since you last used Envelove.",
+  "shell_whats_new_release_notes": "Full release notes"
 }

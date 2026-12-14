@@ -45,5 +45,15 @@
   "settings_api_revoke": "Revoke",
   "settings_api_revoke_title": "Revoke “{name}”?",
   "settings_api_revoke_description": "Scripts using this key stop working right away. This can’t be undone.",
-  "settings_api_revoke_failed": "Could not revoke the key. Please try again."
+  "settings_api_revoke_failed": "Could not revoke the key. Please try again.",
+  "settings_about_title": "About",
+  "settings_about_version": "Envelove {version}",
+  "settings_about_release_notes": "Release notes",
+  "settings_up_to_date": "Up to date",
+  "settings_update_available": "{version} available",
+  "settings_update_description": "Whoever runs this server can upgrade it to {version}.",
+  "settings_update_breaking": "This upgrade needs more than the usual steps, so read its release notes first.",
+  "settings_update_view": "What changed",
+  "settings_update_steps": "How to upgrade",
+  "settings_update_check_off": "Update checks are turned off on this server."
 }

@@ -76,6 +76,8 @@ Sign in and compare a known account, transaction, and balance with the backup da
 
 ## Upgrade or roll back
 
+**Account settings → About** shows the running version and says when a newer release is out. To know that, the server asks GitHub's API for the latest release about once a day; browsers never contact GitHub, and the request carries no account or budget data. Set `UPDATE_CHECK=false` in `.env` and run `docker compose up -d --wait` to turn it off. After an upgrade, each person sees the changes since they last used Envelove once, taken from `CHANGELOG.md`.
+
 1. Make and verify a backup as above, and record the current Git revision. Plan for brief downtime.
 2. Fetch the version you want (`git fetch --tags origin`, then `git checkout <tag-or-commit>`). Review configuration changes against `.env.example`; do not replace `.env`. Releases are tagged `vX.Y.Z` using semantic versioning: a major bump (a minor bump while the version starts with `0.`) means the upgrade needs more than these steps, such as a new required setting, so read its release notes first.
 3. Run `docker compose build --pull` then `docker compose up -d --wait`. The replacement container mounts the same `data/` and runs pending migrations. A migration failure prevents the server from starting.

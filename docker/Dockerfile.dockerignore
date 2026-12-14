@@ -5,6 +5,7 @@
 !tsconfig.json
 !tsr.config.json
 !vite.config.ts
+!CHANGELOG.md
 !src/
 !src/**
 !public/

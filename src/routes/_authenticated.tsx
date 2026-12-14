@@ -8,7 +8,10 @@ import {
 } from '@tanstack/react-router'
 
 import { AppShell } from '#/components/app-shell'
+import { WhatsNewDialog } from '#/components/whats-new-dialog'
 import { getAuthSession } from '#/lib/auth.functions'
+import { appVersion } from '#/lib/release'
+import { getWhatsNew } from '#/lib/release.functions'
 import { setTheme, syncThemeScript, userTheme } from '#/lib/theme'
 
 export const Route = createFileRoute('/_authenticated')({
@@ -23,13 +26,16 @@ export const Route = createFileRoute('/_authenticated')({
       throw redirect({ to: '/login' })
     }
 
-    return { user: session.user }
+    const whatsNew =
+      session.user.lastSeenVersion === appVersion ? [] : await getWhatsNew()
+
+    return { user: session.user, whatsNew }
   },
   component: AuthenticatedLayout,
 })
 
 function AuthenticatedLayout() {
-  const { user } = Route.useRouteContext()
+  const { user, whatsNew } = Route.useRouteContext()
   const theme = userTheme(user.theme)
   // The script covers server-rendered loads; the effect covers client
   // navigations such as signing in.
@@ -46,6 +52,7 @@ function AuthenticatedLayout() {
   return (
     <>
       <ScriptOnce>{syncThemeScript(theme)}</ScriptOnce>
+      {whatsNew.length > 0 && <WhatsNewDialog notes={whatsNew} />}
       <AppShell
         activeAccountId={
           accountMatch ? accountMatch.params.accountId : undefined

@@ -45,5 +45,15 @@
   "settings_api_revoke": "Revocar",
   "settings_api_revoke_title": "¿Revocar «{name}»?",
   "settings_api_revoke_description": "Los scripts que usan esta clave dejarán de funcionar de inmediato. No se puede deshacer.",
-  "settings_api_revoke_failed": "No se pudo revocar la clave. Inténtalo de nuevo."
+  "settings_api_revoke_failed": "No se pudo revocar la clave. Inténtalo de nuevo.",
+  "settings_about_title": "Acerca de",
+  "settings_about_version": "Envelove {version}",
+  "settings_about_release_notes": "Notas de la versión",
+  "settings_up_to_date": "Actualizado",
+  "settings_update_available": "{version} disponible",
+  "settings_update_description": "Quien administra este servidor puede actualizarlo a la versión {version}.",
+  "settings_update_breaking": "Esta actualización requiere más que los pasos habituales; lee primero sus notas de la versión.",
+  "settings_update_view": "Qué cambió",
+  "settings_update_steps": "Cómo actualizar",
+  "settings_update_check_off": "La búsqueda de actualizaciones está desactivada en este servidor."
 }

@@ -11,6 +11,7 @@ import * as schema from '#/db/schema'
 import { insertPlan } from '#/features/plans/plans.server'
 import { emailAllowed, revokeAccess } from '#/lib/auth-allowlist.server'
 import { sendSignInCodeEmail } from '#/lib/email.server'
+import { appVersion } from '#/lib/release'
 import { m } from '#/paraglide/messages'
 
 const hour = 60 * 60 * 1000
@@ -61,6 +62,13 @@ export const auth = betterAuth({
     additionalFields: {
       locale: { type: 'string', required: false, input: false },
       theme: { type: 'string', required: false, input: false },
+      // New accounts start on the running version, so they see no notes.
+      lastSeenVersion: {
+        type: 'string',
+        required: false,
+        input: false,
+        defaultValue: appVersion,
+      },
     },
   },
   hooks: {

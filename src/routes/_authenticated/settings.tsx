@@ -75,6 +75,14 @@ import {
   useSingleKeyShortcuts,
 } from '#/features/shortcuts/app-hotkeys'
 import { saveAccountLocale } from '#/lib/locale.functions'
+import {
+  appVersion,
+  isBreakingUpgrade,
+  compareVersions,
+  releaseUrl,
+  upgradeStepsUrl,
+} from '#/lib/release'
+import { getLatestVersion } from '#/lib/release.functions'
 import { setTheme, themes, userTheme } from '#/lib/theme'
 import type { Theme } from '#/lib/theme'
 import { saveAccountTheme } from '#/lib/theme.functions'
@@ -94,11 +102,12 @@ export const Route = createFileRoute('/_authenticated/settings')({
     connection: search.connection === 'failed' ? 'failed' : undefined,
   }),
   loader: async () => {
-    const [connection, apiKeys] = await Promise.all([
+    const [connection, apiKeys, latest] = await Promise.all([
       getAccountConnection(),
       listApiKeys(),
+      getLatestVersion(),
     ])
-    return { ...connection, apiKeys }
+    return { ...connection, apiKeys, latest }
   },
   component: AccountSettings,
 })
@@ -215,6 +224,7 @@ function AccountSettings() {
         )}
       </section>
       <ApiKeysSection />
+      <AboutSection />
       {fromChat && (
         <Link
           to="/plans/$planId/chat"
@@ -227,6 +237,77 @@ function AccountSettings() {
         </Link>
       )}
     </main>
+  )
+}
+
+function AboutSection() {
+  const { latest } = Route.useLoaderData()
+  const update =
+    latest.version && compareVersions(latest.version, appVersion) > 0
+      ? latest.version
+      : null
+  return (
+    <section aria-labelledby="about-title" className="flex flex-col gap-4">
+      <h2 id="about-title" className="font-heading text-xl font-semibold">
+        {m.settings_about_title()}
+      </h2>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {m.settings_about_version({ version: appVersion })}
+          </CardTitle>
+          <CardDescription>
+            <a
+              href={releaseUrl(appVersion)}
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              {m.settings_about_release_notes()}
+            </a>
+          </CardDescription>
+          {latest.version && (
+            <CardAction>
+              <Badge variant={update ? 'default' : 'secondary'}>
+                {update
+                  ? m.settings_update_available({ version: update })
+                  : m.settings_up_to_date()}
+              </Badge>
+            </CardAction>
+          )}
+        </CardHeader>
+        {update && (
+          <>
+            <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">
+              <p>{m.settings_update_description({ version: update })}</p>
+              {isBreakingUpgrade(appVersion, update) && (
+                <p className="text-foreground">
+                  {m.settings_update_breaking()}
+                </p>
+              )}
+            </CardContent>
+            <CardFooter className="flex flex-wrap justify-end gap-3">
+              <Button variant="outline" asChild>
+                <a href={upgradeStepsUrl} target="_blank" rel="noreferrer">
+                  {m.settings_update_steps()}
+                </a>
+              </Button>
+              <Button asChild>
+                <a href={releaseUrl(update)} target="_blank" rel="noreferrer">
+                  {m.settings_update_view()}
+                  <ArrowUpRight data-icon="inline-end" />
+                </a>
+              </Button>
+            </CardFooter>
+          </>
+        )}
+        {!latest.enabled && (
+          <CardContent className="text-sm text-muted-foreground">
+            {m.settings_update_check_off()}
+          </CardContent>
+        )}
+      </Card>
+    </section>
   )
 }
 

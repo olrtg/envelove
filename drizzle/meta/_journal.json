@@ -190,6 +190,13 @@
       "when": 1797118040940,
       "tag": "0026_transaction_import_id",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1797213224329,
+      "tag": "0027_user_last_seen_version",
+      "breakpoints": true
     }
   ]
 }

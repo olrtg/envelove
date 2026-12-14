@@ -21,6 +21,7 @@
     "test": "pnpm i18n && eslint && tsx --test src/features/**/*.test.ts src/lib/*.test.ts",
     "format": "prettier --write . && eslint --fix",
     "check": "prettier --check .",
+    "release": "node scripts/release.mjs",
     "start": "node .output/server/index.mjs",
     "start:railway": "node scripts/migrate.mjs && pnpm start",
     "db:generate": "drizzle-kit generate",

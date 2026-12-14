@@ -23,5 +23,8 @@
   "shell_account_load_failed_reason": "Puede que la cuenta no exista o que la solicitud haya fallado.",
   "shell_try_again": "Reintentar",
   "shell_your_plans": "Tus planes",
-  "shell_shared_plans": "Compartidos contigo"
+  "shell_shared_plans": "Compartidos contigo",
+  "shell_whats_new_title": "Novedades de Envelove {version}",
+  "shell_whats_new_description": "Este servidor se actualizó desde la última vez que usaste Envelove.",
+  "shell_whats_new_release_notes": "Notas de la versión completas"
 }
