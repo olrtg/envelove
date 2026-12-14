@@ -1771,6 +1771,17 @@ function DraftRows({
   )
   const paidLoan = draftPaidLoan(draft, accounts)
   const categoryNotNeeded = draft.payee.kind === 'transfer' && !paidLoan
+  // As in YNAB, Tab skips Outflow for income to Ready to Assign, unless
+  // Outflow already holds an amount the user may be editing.
+  const skipsOutflow =
+    !draft.outflow.trim() &&
+    categoryGroups.some((group) =>
+      group.categories.some(
+        (category) =>
+          category.id === draft.categoryId &&
+          category.kind === 'ready_to_assign',
+      ),
+    )
   const { planId } = useParams({ from: '/_authenticated/plans/$planId' })
   const readyToAssign = useQuery(readyToAssignQueryOptions(planId, today)).data
   const readyToAssignDetail = readyToAssign !== undefined && (
@@ -2092,6 +2103,7 @@ function DraftRows({
                 })
               }
               placeholder="0"
+              tabIndex={skipsOutflow ? -1 : undefined}
               value={draft.outflow}
             />
           </Field>
