@@ -636,7 +636,7 @@ function PlanSwitcher({
           >
             <DropdownMenuGroup>
               <DropdownMenuItem className="gap-2 py-2" onSelect={onCreatePlan}>
-                <PlusCircle className="text-muted-foreground" />
+                <PlusCircle />
                 {m.shell_new_plan()}
               </DropdownMenuItem>
               <DropdownMenuItem className="gap-2 py-2" onSelect={onImport}>
@@ -648,7 +648,7 @@ function PlanSwitcher({
                   className="gap-2 py-2"
                   disabled={plans.length === 0}
                 >
-                  <FolderOpen className="text-muted-foreground" />
+                  <FolderOpen />
                   {m.shell_switch_plan()}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="min-w-52">
