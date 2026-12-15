@@ -470,7 +470,7 @@ export function CategoryWorkspace({
                     size="sm"
                     className="text-foreground md:hidden"
                   >
-                    <SelectValue />
+                    <SelectValue>{columnLabels[phoneColumn]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent position="popper" align="end">
                     <SelectGroup>
@@ -1644,7 +1644,9 @@ function InlineNameCell({
         type="button"
         variant="ghost"
       >
-        <span className="truncate">{value}</span>
+        <span className="truncate" title={value}>
+          {value}
+        </span>
       </Button>
     )
   }

@@ -216,17 +216,6 @@ export function AppSidebar({
     }
   }, [listPlansFn])
 
-  useEffect(() => {
-    const firstPlan = plans.at(0)
-    if (isLoadingPlans || path !== '/' || !firstPlan) return
-
-    void navigate({
-      to: '/plans/$planId',
-      params: { planId: firstPlan.id },
-      replace: true,
-    })
-  }, [path, isLoadingPlans, navigate, plans])
-
   function openSettings() {
     if (!activePlan) return
     setOpenMobile(false)
@@ -615,7 +604,7 @@ function PlanSwitcher({
                 <WalletCards className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">
+                <span className="truncate font-medium" title={activePlan?.name}>
                   {isLoading
                     ? m.shell_loading_plans()
                     : (activePlan?.name ?? m.shell_no_plans())}
@@ -680,7 +669,9 @@ function PlanSwitcher({
                             key={plan.id}
                             onSelect={() => onSelectPlan(plan.id)}
                           >
-                            <span className="truncate">{plan.name}</span>
+                            <span className="truncate" title={plan.name}>
+                              {plan.name}
+                            </span>
                             {plan.id === activePlan?.id && (
                               <Check className="ml-auto" />
                             )}
@@ -733,6 +724,7 @@ function PlanSwitcher({
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem
+                className="gap-2 py-2"
                 disabled={isSigningOut}
                 onSelect={() => {
                   void signOut()
@@ -1007,7 +999,7 @@ function DeletePlanConfirmation({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle className="break-all">
+          <AlertDialogTitle className="wrap-anywhere">
             {m.plans_delete_title({ name: planName })}
           </AlertDialogTitle>
           <AlertDialogDescription>

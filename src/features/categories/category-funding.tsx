@@ -172,7 +172,9 @@ export function CategoryFunding({
         </span>
       )}
       <span className="flex w-full min-w-0 flex-wrap items-baseline justify-between gap-x-2 text-left">
-        <span className="max-w-full truncate">{category.name}</span>
+        <span className="max-w-full truncate" title={category.name}>
+          {category.name}
+        </span>
         {status && (
           <span
             className={cn(

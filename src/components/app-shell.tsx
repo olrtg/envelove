@@ -7,6 +7,7 @@ import {
 } from '#/features/history/history-state'
 import { HistoryControls } from '#/features/history/history-controls'
 import { AppSidebar } from '#/components/app-sidebar'
+import { DevDataToggle } from '#/components/dev-data-toggle'
 import {
   SidebarInset,
   SidebarProvider,
@@ -91,6 +92,7 @@ export function AppShell({
           </SidebarInset>
         </SidebarProvider>
       </TooltipProvider>
+      {import.meta.env.DEV && <DevDataToggle planId={activePlanId} />}
     </HotkeysProvider>
   )
 }

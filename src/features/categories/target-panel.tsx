@@ -337,7 +337,7 @@ export function TargetPanel({
   return (
     <aside
       aria-label={m.targets_panel_label()}
-      className="sticky top-0 flex max-h-screen w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background text-sm xl:w-80"
+      className="sticky top-0 flex max-h-dvh w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background text-sm xl:w-80"
     >
       <header className="flex items-start justify-between gap-2 border-b p-4">
         <div>

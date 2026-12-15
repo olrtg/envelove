@@ -101,6 +101,7 @@ async function completionError(cause: unknown, refresh: () => Promise<void>) {
 }
 
 export function ReconciliationControls({
+  disabled,
   balance,
   credit,
   plan,
@@ -108,6 +109,7 @@ export function ReconciliationControls({
   refresh,
   review,
 }: {
+  disabled: boolean
   balance: number
   credit: boolean
   plan: PlanCurrency
@@ -167,7 +169,9 @@ export function ReconciliationControls({
           <PopoverTrigger asChild>
             <Button
               ref={trigger}
-              disabled={step === 'investigate' || step === 'explain'}
+              disabled={
+                disabled || step === 'investigate' || step === 'explain'
+              }
             >
               {m.transactions_reconcile()}
             </Button>

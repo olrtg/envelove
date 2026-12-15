@@ -1,8 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useContext } from 'react'
 import { FolderOpen } from 'lucide-react'
 
 import { OpenStartPlanDialog } from '#/features/plans/start-plan-dialog'
+import { listPlans } from '#/features/plans/plans.functions'
 import { Button } from '#/components/ui/button'
 import {
   Empty,
@@ -14,6 +15,17 @@ import {
 import { m } from '#/paraglide/messages'
 
 export const Route = createFileRoute('/_authenticated/')({
+  // Redirect before rendering, so people with a Plan never see the empty state.
+  beforeLoad: async () => {
+    const firstPlan = (await listPlans()).at(0)
+    if (firstPlan) {
+      throw redirect({
+        to: '/plans/$planId',
+        params: { planId: firstPlan.id },
+        replace: true,
+      })
+    }
+  },
   component: Home,
 })
 

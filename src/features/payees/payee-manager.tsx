@@ -365,7 +365,7 @@ export function PayeeManager({
                                 selection.toggle(payee.id, e.shiftKey)
                               }
                             />
-                            <span className="whitespace-normal break-all">
+                            <span className="whitespace-normal wrap-anywhere">
                               {payee.name}
                             </span>
                           </div>

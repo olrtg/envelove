@@ -86,11 +86,15 @@ export function SpendingRing({
           })}
         </Surface>
       </ChartContainer>
-      <div className="pointer-events-none absolute inset-[18%] flex flex-col items-center justify-center text-center">
+      <div className="@container pointer-events-none absolute inset-[18%] flex flex-col items-center justify-center text-center">
         <span className="text-xs text-muted-foreground">
           {m.reports_total_spending()}
         </span>
-        <strong className="max-w-full break-words font-heading text-2xl tabular-nums">
+        {/* Shrink long totals to fit the ring instead of wrapping digits. */}
+        <strong
+          className="whitespace-nowrap font-heading tabular-nums"
+          style={{ fontSize: `min(1.5rem, ${160 / label.length}cqi)` }}
+        >
           {label}
         </strong>
       </div>

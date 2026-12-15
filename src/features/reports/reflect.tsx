@@ -3,6 +3,7 @@ import { QueryClient, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Button, buttonVariants } from '#/components/ui/button'
+import { Input } from '#/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -109,6 +110,16 @@ export function Reflect({
   const [preset, setPreset] = useState('6'),
     [customFrom, setFrom] = useState(addMonths(current, -5)),
     [customTo, setTo] = useState(current)
+  const presets = [
+    ['1', m.reports_range_this_month()],
+    ['3', m.reports_range_last_months({ count: 3 })],
+    ['6', m.reports_range_last_months({ count: 6 })],
+    ['12', m.reports_range_last_months({ count: 12 })],
+    ['ytd', m.reports_range_year_to_date()],
+    ['lastYear', m.reports_range_last_year()],
+    ['all', m.reports_range_all()],
+    ['custom', m.reports_range_custom()],
+  ]
   const first =
     workspace.first && workspace.first < today ? workspace.first : today
   const january = planMonthOf(Number(current.slice(0, 4)), 1)
@@ -218,20 +229,14 @@ export function Reflect({
               size="sm"
               className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
-              <SelectValue />
+              {/* Radix leaves the value empty until hydration. */}
+              <SelectValue>
+                {presets.find(([value]) => value === preset)?.[1]}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent position="popper" align="start">
               <SelectGroup>
-                {[
-                  ['1', m.reports_range_this_month()],
-                  ['3', m.reports_range_last_months({ count: 3 })],
-                  ['6', m.reports_range_last_months({ count: 6 })],
-                  ['12', m.reports_range_last_months({ count: 12 })],
-                  ['ytd', m.reports_range_year_to_date()],
-                  ['lastYear', m.reports_range_last_year()],
-                  ['all', m.reports_range_all()],
-                  ['custom', m.reports_range_custom()],
-                ].map(([v, l]) => (
+                {presets.map(([v, l]) => (
                   <SelectItem key={v} value={v}>
                     {l}
                   </SelectItem>
@@ -247,10 +252,14 @@ export function Reflect({
                   ['through', m.reports_through(), customTo],
                 ] as const
               ).map(([field, label, value]) => (
-                <label key={field} className="text-sm">
-                  {label}{' '}
-                  <input
+                <label
+                  key={field}
+                  className="flex items-center gap-2 text-sm text-muted-foreground"
+                >
+                  {label}
+                  <Input
                     type="month"
+                    className="h-7 w-auto text-foreground"
                     max={current}
                     value={value}
                     onChange={(e) => {
@@ -296,7 +305,7 @@ export function Reflect({
             )}
           </p>
         ) : spending ? (
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(280px,0.8fr)_1.2fr]">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]">
             <section className="rounded-xl border p-5">
               <p className="mb-5 text-sm text-muted-foreground">{range}</p>
               {slices.length ? (
@@ -331,7 +340,11 @@ export function Reflect({
                     aria-label={m.reports_group_by_label()}
                     size="sm"
                   >
-                    <SelectValue />
+                    <SelectValue>
+                      {byGroup
+                        ? m.reports_group_by_groups()
+                        : m.reports_group_by_categories()}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent position="popper" align="end">
                     <SelectGroup>
@@ -362,16 +375,18 @@ export function Reflect({
                     onClick={() => setDetail(b.id)}
                   >
                     <span className="flex w-full items-center gap-2 text-sm">
-                      <span className="flex-1 font-medium">{b.name}</span>
+                      <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+                        {b.name}
+                      </span>
                       {b.value > 0 && (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="shrink-0 text-xs text-muted-foreground">
                           {Math.round((100 * b.value) / total)}%
                         </span>
                       )}
-                      <span className="tabular-nums">
+                      <span className="shrink-0 whitespace-nowrap tabular-nums">
                         {money(Math.abs(b.value))}
                       </span>
-                      <ChevronRight size={14} />
+                      <ChevronRight className="shrink-0" size={14} />
                     </span>
                     {b.value > 0 && (
                       <span className="h-1.5 w-full overflow-hidden rounded-full bg-muted">

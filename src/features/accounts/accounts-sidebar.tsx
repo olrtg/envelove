@@ -718,7 +718,9 @@ function AccountList({
               params={{ accountId: account.id, planId }}
               to="/plans/$planId/accounts/$accountId"
             >
-              <span className="min-w-0 flex-1 truncate">{account.name}</span>
+              <span className="min-w-0 flex-1 truncate" title={account.name}>
+                {account.name}
+              </span>
               <Badge
                 className={cn('tabular-nums', muted && 'text-muted-foreground')}
                 variant={

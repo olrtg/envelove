@@ -4,6 +4,28 @@
 @import '@fontsource-variable/figtree';
 @import '@fontsource-variable/space-grotesk';
 
+/* Metric-matched fallbacks so text keeps its layout when the web fonts swap
+   in. Values come from the font files' metrics measured against Arial. */
+@font-face {
+  font-family: 'Figtree Fallback';
+  src:
+    local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo');
+  size-adjust: 99.13%;
+  ascent-override: 95.84%;
+  descent-override: 25.22%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Space Grotesk Fallback';
+  src:
+    local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo');
+  size-adjust: 109.74%;
+  ascent-override: 89.66%;
+  descent-override: 26.61%;
+  line-gap-override: 0%;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 :root {
@@ -92,7 +114,7 @@
 }
 
 @theme inline {
-  --font-sans: 'Figtree Variable', sans-serif;
+  --font-sans: 'Figtree Variable', 'Figtree Fallback', sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -129,7 +151,10 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-heading: 'Space Grotesk Variable', sans-serif;
+  --font-heading:
+    'Space Grotesk Variable', 'Space Grotesk Fallback', sans-serif;
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
@@ -144,7 +169,56 @@
   }
   html {
     @apply font-sans;
+    /* The app gives its own press feedback (:active), so drop the browser's
+       gray tap flash, and keep landscape from inflating text. */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
   }
+  /* Fire taps immediately instead of waiting to rule out a double-tap zoom. */
+  button,
+  a,
+  label,
+  summary,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+}
+
+/* iOS zooms into any focused field under 16px and never zooms back out.
+   Unlayered so it also wins over text-xs/text-sm on individual fields. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Reduced motion keeps the fades but drops the zoom and slide of entering and
+   exiting overlays (tw-animate-css reads these variables). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    --tw-enter-scale: 1;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: 0;
+    --tw-enter-rotate: 0;
+    --tw-exit-scale: 1;
+    --tw-exit-translate-x: 0;
+    --tw-exit-translate-y: 0;
+    --tw-exit-rotate: 0;
+  }
+}
+
+/* Scrolling to the end of an overlay must not scroll, or pull-to-refresh, the
+   page behind it. */
+[data-slot='dialog-content'],
+[data-slot='alert-dialog-content'],
+[data-slot='sheet-content'],
+[data-slot='popover-content'],
+[data-sidebar='content'] {
+  overscroll-behavior: contain;
 }
 
 /* Registered so a row's saved highlight can transition on its own duration,

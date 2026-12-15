@@ -509,7 +509,12 @@ export function TransactionRegister({
       const [savedId] = highlightedIds
       document
         .querySelector(`[data-transaction-id="${CSS.escape(savedId)}"]`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        ?.scrollIntoView({
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'auto'
+            : 'smooth',
+          block: 'nearest',
+        })
     }
     const timeout = setTimeout(() => setHighlightedIds(new Set()), 2000)
     return () => clearTimeout(timeout)
@@ -875,11 +880,13 @@ export function TransactionRegister({
           </div>
         </div>
 
-        {!amountsHidden &&
-          scope.kind === 'account' &&
+        {scope.kind === 'account' &&
           !scope.account.closed &&
           accountTypeDetails[scope.account.type].group !== 'loans' && (
+            // Rendered even while amounts are masked (always, on the server)
+            // so the button doesn't appear late and push the register down.
             <ReconciliationControls
+              disabled={amountsHidden}
               balance={clearedBalance}
               credit={accountTypeDetails[scope.account.type].group === 'credit'}
               plan={plan}
@@ -974,7 +981,7 @@ export function TransactionRegister({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             disabled={!!draft}
-            className="w-44"
+            className="w-44 min-w-0 flex-1 sm:w-56 sm:flex-none"
           />
           {(hidden || summary.hasReconciled) && (
             <Button
@@ -1270,7 +1277,7 @@ function RegisterBalance({
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          'break-all font-heading text-base font-semibold tabular-nums sm:text-xl',
+          'whitespace-nowrap font-heading text-base font-semibold tabular-nums sm:text-xl',
           amount > 0 && 'text-emerald-700 dark:text-emerald-400',
         )}
       >
@@ -1345,9 +1352,8 @@ function TransactionTable({
     draft !== null ||
     transactions.some((transaction) => !transactionIsReadOnly(transaction))
 
-  const selectable = draft
-    ? []
-    : transactions.filter((t) => !transactionIsReadOnly(t))
+  const editable = transactions.filter((t) => !transactionIsReadOnly(t))
+  const selectable = draft ? [] : editable
   const { ids, selected, allSelected, selectAll, toggle, clear } =
     useRowSelection(selectable)
   useHotkey(
@@ -1366,8 +1372,11 @@ function TransactionTable({
           <TableRow>
             <TableHead className="w-36">
               <div className="flex items-center gap-3">
-                {selectable.length > 0 && (
+                {/* Disabled rather than removed while editing, so the dates
+                    don't slide sideways. */}
+                {editable.length > 0 && (
                   <Checkbox
+                    disabled={!!draft}
                     aria-label={m.transactions_select_all_loaded_editable()}
                     className="data-[state=indeterminate]:before:h-px data-[state=indeterminate]:before:w-2 data-[state=indeterminate]:before:bg-current data-[state=indeterminate]:[&_svg]:hidden"
                     checked={
@@ -1460,7 +1469,8 @@ function TransactionTable({
                 currencyCode={currencyCode}
                 highlighted={highlightedIds.has(transaction.id)}
                 checked={ids.has(transaction.id)}
-                onSelect={draft ? undefined : toggle}
+                onSelect={toggle}
+                selectDisabled={!!draft}
                 isReadOnly={transactionIsReadOnly(transaction)}
                 key={transaction.id}
                 showAccount={showAccount}
@@ -1495,6 +1505,7 @@ function TransactionTable({
 const TransactionRow = memo(function TransactionRow({
   checked,
   onSelect,
+  selectDisabled,
   account,
   categoryName,
   counterpartAccount,
@@ -1510,6 +1521,7 @@ const TransactionRow = memo(function TransactionRow({
 }: {
   checked: boolean
   onSelect?: (id: string, shift: boolean) => void
+  selectDisabled: boolean
   account: Account | undefined
   categoryName: string | undefined
   counterpartAccount: Account | undefined
@@ -1525,6 +1537,28 @@ const TransactionRow = memo(function TransactionRow({
 }) {
   const money = useMoney({ countryCode, currencyCode })
   const amountsHidden = useAmountsHidden()
+  const accountLabel = account
+    ? account.closed
+      ? m.transactions_account_closed_name({ name: account.name })
+      : account.name
+    : m.transactions_unknown_account()
+  const payeeLabel = counterpartAccount
+    ? transferPayeeLabel(account, counterpartAccount)
+    : transaction.interestCharge
+      ? m.transactions_interest_charge()
+      : transaction.payeeName || '—'
+  const categoryLabel =
+    (transaction.transferId &&
+      !(
+        account &&
+        counterpartAccount &&
+        paysLoan(account.type, counterpartAccount.type)
+      )) ||
+    (transaction.interestCharge && !transaction.categoryId)
+      ? m.transactions_category_not_needed()
+      : transaction.categoryId
+        ? (categoryName ?? m.transactions_unknown_category())
+        : m.transactions_uncategorized()
   return (
     <TableRow
       className={cn(
@@ -1540,6 +1574,7 @@ const TransactionRow = memo(function TransactionRow({
         <div className="flex items-center gap-3">
           {onSelect && !isReadOnly && (
             <Checkbox
+              disabled={selectDisabled}
               aria-label={m.transactions_select_row({
                 date: transaction.date,
                 name:
@@ -1557,39 +1592,31 @@ const TransactionRow = memo(function TransactionRow({
         </div>
       </TableCell>
       {showAccount && (
-        <TableCell className="truncate max-md:col-start-1 max-md:row-start-4 max-md:text-xs max-md:text-muted-foreground">
-          {account
-            ? account.closed
-              ? m.transactions_account_closed_name({ name: account.name })
-              : account.name
-            : m.transactions_unknown_account()}
+        <TableCell
+          className="truncate max-md:col-start-1 max-md:row-start-4 max-md:text-xs max-md:text-muted-foreground"
+          title={accountLabel}
+        >
+          {accountLabel}
         </TableCell>
       )}
-      <TableCell className="truncate max-md:col-start-1 max-md:row-start-1 max-md:font-semibold">
-        {counterpartAccount
-          ? transferPayeeLabel(account, counterpartAccount)
-          : transaction.interestCharge
-            ? m.transactions_interest_charge()
-            : transaction.payeeName || '—'}
+      <TableCell
+        className="truncate max-md:col-start-1 max-md:row-start-1 max-md:font-semibold"
+        title={payeeLabel}
+      >
+        {payeeLabel}
       </TableCell>
-      <TableCell className="truncate max-md:col-start-1 max-md:row-start-2 max-md:text-muted-foreground">
-        {(transaction.transferId &&
-          !(
-            account &&
-            counterpartAccount &&
-            paysLoan(account.type, counterpartAccount.type)
-          )) ||
-        (transaction.interestCharge && !transaction.categoryId)
-          ? m.transactions_category_not_needed()
-          : transaction.categoryId
-            ? (categoryName ?? m.transactions_unknown_category())
-            : m.transactions_uncategorized()}
+      <TableCell
+        className="truncate max-md:col-start-1 max-md:row-start-2 max-md:text-muted-foreground"
+        title={categoryLabel}
+      >
+        {categoryLabel}
       </TableCell>
       <TableCell
         className={cn(
           'truncate text-muted-foreground max-md:col-start-1 max-md:text-xs',
           !transaction.memo && 'max-md:hidden',
         )}
+        title={transaction.memo ?? undefined}
       >
         {transaction.memo || '—'}
       </TableCell>

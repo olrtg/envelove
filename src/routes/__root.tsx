@@ -10,6 +10,8 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 
 import appCss from '../styles.css?url'
+import figtreeUrl from '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url'
+import spaceGroteskUrl from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url'
 import {
   AmountPrivacy,
   useDeviceAmountPrivacy,
@@ -41,8 +43,13 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       },
       {
         name: 'viewport',
-        content: 'width=device-width, initial-scale=1',
+        // Let the software keyboard shrink the layout (Android), so bottom
+        // inputs such as the chat composer stay above it.
+        content:
+          'width=device-width, initial-scale=1, interactive-widget=resizes-content',
       },
+      // The theme script keeps this in sync with the light or dark theme.
+      { name: 'theme-color', content: '#ffffff' },
       {
         title: 'Envelove',
       },
@@ -52,6 +59,15 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         rel: 'stylesheet',
         href: appCss,
       },
+      // Fetch the fonts alongside the stylesheet instead of after it, so the
+      // first paint already uses them.
+      ...[figtreeUrl, spaceGroteskUrl].map((href) => ({
+        rel: 'preload',
+        href,
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous' as const,
+      })),
     ],
   }),
   shellComponent: RootDocument,

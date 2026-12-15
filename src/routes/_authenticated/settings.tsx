@@ -438,7 +438,7 @@ function ApiKeysSection() {
             >
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="flex flex-wrap items-baseline gap-x-2 font-medium">
-                  <span className="break-all">{key.name}</span>
+                  <span className="wrap-anywhere">{key.name}</span>
                   {key.start && (
                     <code className="font-mono text-xs text-muted-foreground">
                       {key.start}…
@@ -504,7 +504,7 @@ function RevokeApiKey({ id, name }: { id: string; name: string }) {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle className="break-all">
+          <AlertDialogTitle className="wrap-anywhere">
             {m.settings_api_revoke_title({ name })}
           </AlertDialogTitle>
           <AlertDialogDescription>
@@ -662,7 +662,7 @@ function LanguageSection() {
           aria-label={m.settings_language_label()}
           className="w-48"
         >
-          <SelectValue />
+          <SelectValue>{localeNames[getLocale()]}</SelectValue>
         </SelectTrigger>
         <SelectContent position="popper" align="start">
           <SelectGroup>
