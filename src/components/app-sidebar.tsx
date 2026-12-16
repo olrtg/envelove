@@ -362,12 +362,6 @@ export function AppSidebar({
               setOpenMobile(false)
               setIsShareOpen(true)
             }}
-            onSelectPlan={(planId) => {
-              void navigate({
-                to: '/plans/$planId',
-                params: { planId },
-              })
-            }}
           />
         </SidebarHeader>
 
@@ -562,7 +556,6 @@ function PlanSwitcher({
   user,
   onCreatePlan,
   onImport,
-  onSelectPlan,
   onOpenSettings,
   onShare,
 }: {
@@ -572,7 +565,6 @@ function PlanSwitcher({
   user: AccountUser
   onCreatePlan: () => void
   onImport: () => void
-  onSelectPlan: (planId: string) => void
   onOpenSettings: () => void
   onShare: () => void
 }) {
@@ -665,16 +657,21 @@ function PlanSwitcher({
                         )}
                         {group.items.map((plan) => (
                           <DropdownMenuItem
+                            asChild
                             className="gap-2 py-2"
                             key={plan.id}
-                            onSelect={() => onSelectPlan(plan.id)}
                           >
-                            <span className="truncate" title={plan.name}>
-                              {plan.name}
-                            </span>
-                            {plan.id === activePlan?.id && (
-                              <Check className="ml-auto" />
-                            )}
+                            <Link
+                              params={{ planId: plan.id }}
+                              to="/plans/$planId"
+                            >
+                              <span className="truncate" title={plan.name}>
+                                {plan.name}
+                              </span>
+                              {plan.id === activePlan?.id && (
+                                <Check className="ml-auto" />
+                              )}
+                            </Link>
                           </DropdownMenuItem>
                         ))}
                       </DropdownMenuGroup>
