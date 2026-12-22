@@ -70,6 +70,8 @@ function actionLabel(action: string) {
       return m.history_update_plan_settings()
     case 'reconcileAccount':
       return m.history_reconcile_account()
+    case 'updateLoanBalance':
+      return m.history_update_loan_balance()
     case 'createTransaction':
       return m.history_create_transaction()
     case 'updateTransaction':

@@ -1344,3 +1344,96 @@ test('moving an imported Transaction keeps its import ID unless the new Account 
   assert.equal(importIdOf('imported-cash'), null)
   assert.equal(importIdOf('imported-checking'), importId)
 })
+
+test('Update Balance on a loan locks every entry and adjusts outside the budget', async () => {
+  const scope = {
+    planId: 'plan',
+    accountId: 'balance-loan',
+    ownerId: 'user',
+    today: new Date().toISOString().slice(0, 10),
+  }
+  db.insert(accounts)
+    .values({
+      id: 'balance-loan',
+      planId: 'plan',
+      name: 'Balance Loan',
+      type: 'auto_loan',
+      interestRate: 12_000,
+    })
+    .run()
+  db.insert(transactions)
+    .values({
+      accountId: 'balance-loan',
+      date: scope.today,
+      amount: -10_000_000,
+      startingBalance: true,
+    })
+    .run()
+  // An uncleared payment, which also adds the month's estimated interest.
+  const paid = insertOwnedTransaction({
+    accountId: 'checking',
+    ownerId: 'user',
+    today: scope.today,
+    categoryId: null,
+    date: scope.today,
+    payee: { kind: 'transfer', accountId: 'balance-loan' },
+    memo: null,
+    amount: -500_000,
+    cleared: false,
+  })
+  assert.equal(paid.status, 'ok')
+  const loanRows = () =>
+    db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.accountId, 'balance-loan'))
+      .all()
+  // −10,000,000 − 100,000 interest + 500,000 payment.
+  assert.equal(
+    loanRows().reduce((sum, row) => sum + row.amount, 0),
+    -9_600_000,
+  )
+  const { summary } = (await findTransactionRegisterByOwner({
+    ...scope,
+    review: true,
+  }))!
+  const completion = {
+    ...scope,
+    target: -9_580_000,
+    adjust: true,
+    timeZone: 'UTC',
+    version: summary.version!,
+  }
+  // Only a loan takes an interest rate.
+  assert.throws(() =>
+    reconcileOwnedAccount({
+      ...completion,
+      accountId: 'checking',
+      interestRate: 10_000,
+    }),
+  )
+  const result = reconcileOwnedAccount({ ...completion, interestRate: 11_500 })
+
+  const adjustment = result.adjustment.transactions[0]
+  assert.equal(adjustment.amount, 20_000)
+  assert.equal(adjustment.categoryId, null)
+  assert.ok(loanRows().every((row) => row.cleared && row.reconciled))
+  assert.equal(
+    loanRows().reduce((sum, row) => sum + row.amount, 0),
+    -9_580_000,
+  )
+  const checkingSide = db
+    .select()
+    .from(transactions)
+    .where(eq(transactions.accountId, 'checking'))
+    .all()
+    .find((row) => row.transferId && row.amount === -500_000)!
+  assert.ok(!checkingSide.cleared && !checkingSide.reconciled)
+  const loan = db
+    .select()
+    .from(accounts)
+    .where(eq(accounts.id, 'balance-loan'))
+    .get()!
+  assert.equal(loan.interestRate, 11_500)
+  assert.ok(loan.lastReconciledAt)
+})

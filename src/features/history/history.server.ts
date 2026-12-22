@@ -6,6 +6,8 @@ import { plans } from '#/db/schema'
 import { canAccessPlan } from '#/features/plans/plan-access.server'
 import { createId } from '#/lib/id'
 import { amountMatchesCurrency } from '#/features/transactions/transaction-money'
+import type { AccountType } from '#/features/accounts/account.schemas'
+import { accountTypeDetails } from '#/features/accounts/account-types'
 import type { CountryCode, CurrencyCode } from '#/lib/country-profiles'
 import { m } from '#/paraglide/messages'
 import type { HistoryReceipt, HistorySummary } from './history.schemas'
@@ -404,9 +406,19 @@ export function captureAction<T>(
         }
         if (change.table === 'transactions') names.push(String(row.date))
       }
+      // A loan's reconciliation is its Update Balance, so say that instead.
+      const loanUpdate =
+        reconciliation &&
+        accountTypeDetails[
+          (
+            sqlite
+              .prepare('SELECT type FROM accounts WHERE id=?')
+              .get(reconciliation.accountId) as { type: AccountType }
+          ).type
+        ].group === 'loans'
       let summary: HistorySummary = {
         kind: 'action',
-        action,
+        action: loanUpdate ? 'updateLoanBalance' : action,
         names: [...new Set(names.map(String))],
       }
       if (action === 'combinePayees')

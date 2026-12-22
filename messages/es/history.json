@@ -40,6 +40,7 @@
   "history_delete_payee": "eliminación de beneficiario",
   "history_update_plan_settings": "actualización de la configuración del Plan",
   "history_reconcile_account": "conciliación de cuenta",
+  "history_update_loan_balance": "actualización del saldo del préstamo",
   "history_create_transaction": "creación de transacción",
   "history_update_transaction": "actualización de transacción",
   "history_delete_transaction": "eliminación de transacción",

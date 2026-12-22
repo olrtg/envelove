@@ -20,15 +20,18 @@ import { InterruptedSaveError } from '../history/history-state'
 import { Field, FieldError, FieldLabel } from '#/components/ui/field'
 import { m } from '#/paraglide/messages'
 import { parseBankBalance } from './transaction-money'
+import { interestRateScale } from '../accounts/loan-payoff'
 
 type PlanCurrency = { countryCode: CountryCode; currencyCode: CurrencyCode }
 
 function BankBalanceInput({
   credit,
+  loan,
   plan,
   onNext,
 }: {
   credit: boolean
+  loan: boolean
   plan: PlanCurrency
   onNext: (target: number) => void
 }) {
@@ -51,7 +54,9 @@ function BankBalanceInput({
     <>
       <Field data-invalid={invalid}>
         <FieldLabel htmlFor="bank-balance">
-          {m.transactions_bank_balance_label()}
+          {loan
+            ? m.transactions_lender_balance_label()
+            : m.transactions_bank_balance_label()}
         </FieldLabel>
         <Input
           id="bank-balance"
@@ -68,20 +73,22 @@ function BankBalanceInput({
         )}
       </Field>
       {credit && <p>{m.transactions_bank_balance_credit_hint()}</p>}
-      <BalanceHelp />
+      <BalanceHelp loan={loan} />
       <Button onClick={next}>{m.transactions_next()}</Button>
     </>
   )
 }
 
-function BalanceHelp() {
+function BalanceHelp({ loan }: { loan: boolean }) {
   return (
     <details className="text-center text-sm">
       <summary className="cursor-pointer font-medium text-primary">
         {m.transactions_balance_help_title()}
       </summary>
       <p className="mt-2 text-muted-foreground">
-        {m.transactions_balance_help_body()}
+        {loan
+          ? m.transactions_lender_balance_help_body()
+          : m.transactions_balance_help_body()}
       </p>
     </details>
   )
@@ -100,10 +107,13 @@ async function completionError(cause: unknown, refresh: () => Promise<void>) {
     : m.transactions_reconcile_failed()
 }
 
+// A loan passes its interest rate; its Update Balance compares the whole
+// balance with the lender's and lets the user correct the rate, as in YNAB.
 export function ReconciliationControls({
   disabled,
   balance,
   credit,
+  loan,
   plan,
   finish,
   refresh,
@@ -112,8 +122,13 @@ export function ReconciliationControls({
   disabled: boolean
   balance: number
   credit: boolean
+  loan?: { interestRate: number | null }
   plan: PlanCurrency
-  finish: (target: number, adjust: boolean) => Promise<void>
+  finish: (
+    target: number,
+    adjust: boolean,
+    interestRate?: number,
+  ) => Promise<void>
   refresh: () => Promise<void>
   review: () => Promise<void>
 }) {
@@ -123,6 +138,8 @@ export function ReconciliationControls({
   const [target, setTarget] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [rate, setRate] = useState('')
+  const [rateInvalid, setRateInvalid] = useState(false)
   const format = (amount: number) =>
     formatCurrencyForCountry(amount / 1000, plan.countryCode, plan.currencyCode)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -134,16 +151,40 @@ export function ReconciliationControls({
     setError('')
   }
   const difference = target - balance
-  async function complete(value: number, adjust: boolean) {
+  async function complete(
+    value: number,
+    adjust: boolean,
+    interestRate?: number,
+  ) {
     setBusy(true)
     setError('')
     try {
-      await finish(value, adjust)
+      await finish(value, adjust, interestRate)
       setStep('idle')
     } catch (cause) {
       setError(await completionError(cause, refresh))
     }
     setBusy(false)
+  }
+  function updateLoan() {
+    const text = rate.trim().replace(',', '.')
+    const value = text ? Number(text) : null
+    if (
+      value !== null &&
+      !(Number.isFinite(value) && value >= 0 && value <= 100)
+    ) {
+      setRateInvalid(true)
+      return
+    }
+    const interestRate =
+      value === null ? undefined : Math.round(value * interestRateScale)
+    void complete(
+      target,
+      difference !== 0,
+      interestRate === (loan?.interestRate ?? undefined)
+        ? undefined
+        : interestRate,
+    )
   }
   return (
     <section
@@ -173,11 +214,17 @@ export function ReconciliationControls({
                 disabled || step === 'investigate' || step === 'explain'
               }
             >
-              {m.transactions_reconcile()}
+              {loan
+                ? m.transactions_update_balance()
+                : m.transactions_reconcile()}
             </Button>
           </PopoverTrigger>
           <PopoverContent
-            aria-label={m.transactions_reconcile_account()}
+            aria-label={
+              loan
+                ? m.transactions_update_balance()
+                : m.transactions_reconcile_account()
+            }
             align="end"
             sideOffset={8}
             collisionPadding={12}
@@ -200,13 +247,15 @@ export function ReconciliationControls({
               ) : step === 'match' ? (
                 <>
                   <p className="rounded-md bg-muted px-3 py-4 text-center text-sm">
-                    {m.transactions_reconcile_question_before()}{' '}
+                    {loan
+                      ? m.transactions_lender_question_before()
+                      : m.transactions_reconcile_question_before()}{' '}
                     <strong className="block break-words font-heading text-2xl tabular-nums">
                       {format(balance)}
                       {m.transactions_reconcile_question_after()}
                     </strong>
                   </p>
-                  <BalanceHelp />
+                  <BalanceHelp loan={!!loan} />
                   <div className="grid grid-cols-2 gap-2">
                     <Button onClick={() => setStep('input')}>
                       {m.transactions_no()}
@@ -218,11 +267,24 @@ export function ReconciliationControls({
                 </>
               ) : (
                 <BankBalanceInput
-                  credit={credit}
+                  credit={credit || !!loan}
+                  loan={!!loan}
                   plan={plan}
                   onNext={(value) => {
                     setTarget(value)
-                    setStep(value === balance ? 'investigate' : 'explain')
+                    setRate(
+                      loan?.interestRate == null
+                        ? ''
+                        : String(loan.interestRate / interestRateScale),
+                    )
+                    setRateInvalid(false)
+                    setStep(
+                      loan
+                        ? 'explain'
+                        : value === balance
+                          ? 'investigate'
+                          : 'explain',
+                    )
                   }}
                 />
               )}
@@ -238,7 +300,7 @@ export function ReconciliationControls({
       <Dialog
         open={step === 'explain'}
         onOpenChange={(open) => {
-          if (!open) cancel()
+          if (!open && !busy) cancel()
         }}
       >
         <DialogContent
@@ -253,17 +315,68 @@ export function ReconciliationControls({
               {signed(difference)}
             </div>
           </div>
-          <DialogDescription>
-            {m.transactions_reconcile_explain({ amount: signed(target) })}
-          </DialogDescription>
-          <DialogFooter>
-            <Button variant="outline" onClick={cancel}>
-              {m.common_cancel()}
-            </Button>
-            <Button onClick={() => setStep('investigate')}>
-              {m.transactions_continue()}
-            </Button>
-          </DialogFooter>
+          {loan ? (
+            <fieldset disabled={busy} className="flex flex-col gap-4">
+              <DialogDescription>
+                {difference
+                  ? m.transactions_update_balance_explain()
+                  : m.transactions_update_balance_match()}
+              </DialogDescription>
+              <Field data-invalid={rateInvalid}>
+                <FieldLabel htmlFor="loan-interest-rate">
+                  {m.transactions_interest_rate_label()}
+                </FieldLabel>
+                <Input
+                  id="loan-interest-rate"
+                  inputMode="decimal"
+                  aria-invalid={rateInvalid}
+                  value={rate}
+                  onChange={(event) => {
+                    setRate(event.target.value)
+                    setRateInvalid(false)
+                  }}
+                />
+                {rateInvalid && (
+                  <FieldError>
+                    {m.transactions_interest_rate_invalid()}
+                  </FieldError>
+                )}
+              </Field>
+              {difference !== 0 && (
+                <p className="flex justify-between text-sm">
+                  <span>{m.transactions_balance_adjustment()}</span>
+                  <strong className="tabular-nums">{signed(difference)}</strong>
+                </p>
+              )}
+              {error && (
+                <p className="text-destructive" role="alert">
+                  {error}
+                </p>
+              )}
+              <DialogFooter>
+                <Button variant="outline" onClick={cancel}>
+                  {m.common_cancel()}
+                </Button>
+                <Button onClick={updateLoan}>
+                  {m.transactions_update_balance()}
+                </Button>
+              </DialogFooter>
+            </fieldset>
+          ) : (
+            <>
+              <DialogDescription>
+                {m.transactions_reconcile_explain({ amount: signed(target) })}
+              </DialogDescription>
+              <DialogFooter>
+                <Button variant="outline" onClick={cancel}>
+                  {m.common_cancel()}
+                </Button>
+                <Button onClick={() => setStep('investigate')}>
+                  {m.transactions_continue()}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
       {step === 'investigate' && (

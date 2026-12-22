@@ -1,3 +1,5 @@
+import type { AccountType } from '../accounts/account.schemas'
+import { accountTypeDetails } from '../accounts/account-types'
 import type { TransactionMutationFields } from './transaction.schemas'
 
 type Entry = {
@@ -35,7 +37,7 @@ type ReviewedBalance = {
   last: Date | null
   today: string
   currency: string
-  accountType: string
+  accountType: AccountType
 }
 
 export function reconciliationSnapshot({
@@ -51,7 +53,11 @@ export function reconciliationSnapshot({
     accountType,
     last?.getTime(),
     rows
-      .filter((row) => row.date <= today && row.cleared)
+      .filter(
+        (row) =>
+          row.date <= today &&
+          (row.cleared || accountTypeDetails[accountType].group === 'loans'),
+      )
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       .map((row) => [...entryState(row), row.counterpartAccountId]),
   ])

@@ -184,6 +184,7 @@ type Account = {
   closed: boolean
   pairedCategoryId?: string | null
   lastReconciledAt?: Date | null
+  interestRate?: number | null
 }
 
 type CategoryGroup = {
@@ -866,58 +867,71 @@ export function TransactionRegister({
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span>{description}</span>
-            {scope.kind === 'account' &&
-              accountTypeDetails[scope.account.type].group !== 'loans' && (
-                <span className="inline-flex items-center gap-1">
-                  <LockKeyhole aria-hidden className="size-3" />
-                  {last
+            {scope.kind === 'account' && (
+              <span className="inline-flex items-center gap-1">
+                <LockKeyhole aria-hidden className="size-3" />
+                {accountTypeDetails[scope.account.type].group === 'loans'
+                  ? last
+                    ? m.transactions_last_updated({
+                        date: last.toLocaleString(getLocale()),
+                      })
+                    : m.transactions_not_updated()
+                  : last
                     ? m.transactions_last_reconciled({
                         date: last.toLocaleString(getLocale()),
                       })
                     : m.transactions_not_reconciled()}
-                </span>
-              )}
+              </span>
+            )}
           </div>
         </div>
 
-        {scope.kind === 'account' &&
-          !scope.account.closed &&
-          accountTypeDetails[scope.account.type].group !== 'loans' && (
-            // Rendered even while amounts are masked (always, on the server)
-            // so the button doesn't appear late and push the register down.
-            <ReconciliationControls
-              disabled={amountsHidden}
-              balance={clearedBalance}
-              credit={accountTypeDetails[scope.account.type].group === 'credit'}
-              plan={plan}
-              refresh={refreshRegister}
-              review={() => refreshRegister(undefined, true)}
-              finish={async (target, adjust) => {
-                const result = await complete({
-                  data: {
-                    accountId: scope.account.id,
-                    planId,
-                    target,
-                    adjust,
-                    today,
-                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                    version: summary.version!,
-                  },
-                })
-                const verifiedIds = new Set(result.verifiedIds)
-                setDraft((current) =>
-                  current?.id &&
-                  verifiedIds.has(current.id) &&
-                  !current.futureDraftDate
-                    ? { ...current, reconciled: true, cleared: true }
-                    : current,
-                )
-                setLast(result.completedAt)
-                await applyMutation(result.adjustment)
-                setHidden(plan.hideAfterReconciliation)
-              }}
-            />
-          )}
+        {scope.kind === 'account' && !scope.account.closed && (
+          // Rendered even while amounts are masked (always, on the server)
+          // so the button doesn't appear late and push the register down.
+          <ReconciliationControls
+            disabled={amountsHidden}
+            balance={
+              accountTypeDetails[scope.account.type].group === 'loans'
+                ? workingBalance
+                : clearedBalance
+            }
+            credit={accountTypeDetails[scope.account.type].group === 'credit'}
+            loan={
+              accountTypeDetails[scope.account.type].group === 'loans'
+                ? { interestRate: scope.account.interestRate ?? null }
+                : undefined
+            }
+            plan={plan}
+            refresh={refreshRegister}
+            review={() => refreshRegister(undefined, true)}
+            finish={async (target, adjust, interestRate) => {
+              const result = await complete({
+                data: {
+                  accountId: scope.account.id,
+                  planId,
+                  target,
+                  adjust,
+                  today,
+                  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  version: summary.version!,
+                  interestRate,
+                },
+              })
+              const verifiedIds = new Set(result.verifiedIds)
+              setDraft((current) =>
+                current?.id &&
+                verifiedIds.has(current.id) &&
+                !current.futureDraftDate
+                  ? { ...current, reconciled: true, cleared: true }
+                  : current,
+              )
+              setLast(result.completedAt)
+              await applyMutation(result.adjustment)
+              setHidden(plan.hideAfterReconciliation)
+            }}
+          />
+        )}
       </header>
 
       <div className="flex flex-col">

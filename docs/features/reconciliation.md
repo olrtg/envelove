@@ -32,8 +32,14 @@ feature.
 - Closed Accounts remain read-only. Reconciliation does not bypass that rule.
 - Include Cash (Checking, Savings, Cash), Credit (Credit Card, Line of Credit),
   and Tracking (Asset, Liability) Accounts.
-- Exclude the Loans group. YNAB uses a separate **Update Balance** / **Add
-  Activity** workflow for Loans; implementing that workflow is not this slice.
+- Loans use **Update Balance** instead of Reconcile, as in YNAB. It compares the
+  whole balance, uncleared entries included, with the lender's balance. Unsigned
+  amounts mean debt. A confirmation step shows the difference and lets the user
+  correct the interest rate. Completion creates an uncategorized, reconciled
+  **Reconciliation Balance Adjustment** that leaves the Plan unchanged, then marks
+  every current or past loan entry Cleared and Reconciled. The paying Account's
+  side of a loan payment keeps its own status. The header reads **Updated
+  <time>** or **Updated never**. Add Activity is not implemented.
 
 ## Reconciled Transactions and balances
 
@@ -435,8 +441,8 @@ Reference documentation:
 15. Migration preserves existing balances and clearing flags without fabricating
     reconciliation history. Failed completion preserves the user's target and
     gives a retryable error.
-16. Reconcile is available only for Open Cash, Credit, and Tracking Accounts,
-    never Loans; enforce eligibility on the server too. A Tracking adjustment
+16. Reconcile is available for Open Cash, Credit, and Tracking Accounts, and
+    Update Balance for Open Loans; enforce eligibility on the server too. A Tracking adjustment
     from Gs1,000 to Gs800 has no Category and leaves budget amounts unchanged.
 17. Every Credit adjustment example above produces the specified Amount and
     Ready to Assign change while payment amounts remain Gs400 / Gs0 / Gs400.
@@ -469,7 +475,8 @@ Migration 0012 also supplies the standard Inflow: Ready to Assign category to st
 
 - Dated statements and historical reconciliation cutoffs.
 - Bank synchronization, imported balances, and duplicate-import prevention.
-- Loan balance/activity workflows and a separate scheduling/approval system.
+- Loan **Add Activity** (payment, interest, fee) shortcuts and a separate
+  scheduling/approval system.
 - Reconciliation history screens and a general audit log.
 - General register search, bulk-edit UI, and unrelated filtering controls.
 - A persistent **Don't Show Again** preference for the discrepancy explanation.

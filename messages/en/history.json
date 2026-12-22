@@ -40,6 +40,7 @@
   "history_delete_payee": "deleted Payee",
   "history_update_plan_settings": "updated Plan settings",
   "history_reconcile_account": "reconciled Account",
+  "history_update_loan_balance": "updated loan balance",
   "history_create_transaction": "created Transaction",
   "history_update_transaction": "updated Transaction",
   "history_delete_transaction": "deleted Transaction",

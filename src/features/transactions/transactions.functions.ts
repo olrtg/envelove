@@ -186,6 +186,7 @@ const reconcileRequest = createServerFn({ method: 'POST' })
         version: z.string(),
         today: transactionDateSchema,
         timeZone: z.string().max(100),
+        interestRate: z.number().int().min(0).max(100_000).optional(),
       }),
     ),
   )

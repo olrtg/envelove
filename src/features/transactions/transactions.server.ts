@@ -135,6 +135,7 @@ async function findRegisterOptions({
     .select({
       id: accounts.id,
       lastReconciledAt: accounts.lastReconciledAt,
+      interestRate: accounts.interestRate,
       name: accounts.name,
       type: accounts.type,
       closed: accounts.closed,
@@ -301,7 +302,12 @@ export async function findTransactionRegisterByOwner(
       ? createHash('sha256')
           .update(
             reconciliationSnapshot({
-              rows: clearedRows(db, account.id, input.today),
+              rows: reviewedRows(
+                db,
+                account.id,
+                input.today,
+                accountTypeDetails[account.type].group === 'loans',
+              ),
               last: account.lastReconciledAt,
               today: input.today,
               currency: options.plan.currencyCode,
@@ -1506,10 +1512,13 @@ class TransferIntegrityError extends Error {
   }
 }
 
-function clearedRows(
+// The entries a reconciliation compares: cleared ones, or every entry of a
+// loan, whose Update Balance checks its whole balance as YNAB does.
+function reviewedRows(
   tx: Pick<typeof db, 'select'>,
   accountId: string,
   today: string,
+  loan: boolean,
 ) {
   const opposite = alias(transactions, 'opposite')
   return tx
@@ -1528,7 +1537,7 @@ function clearedRows(
     .where(
       and(
         eq(transactions.accountId, accountId),
-        eq(transactions.cleared, true),
+        loan ? undefined : eq(transactions.cleared, true),
         lte(transactions.date, today),
       ),
     )
@@ -1544,6 +1553,7 @@ export function reconcileOwnedAccount(input: {
   version: string
   today: string
   timeZone: string
+  interestRate?: number
 }) {
   return db.transaction(
     (tx) => {
@@ -1562,21 +1572,20 @@ export function reconcileOwnedAccount(input: {
           ),
         )
         .get()
-      if (
-        !account ||
-        account.closed ||
-        accountTypeDetails[account.type].group === 'loans'
-      )
+      if (!account || account.closed)
+        throw new Error(m.transactions_error_reconcile_unavailable())
+      const loan = accountTypeDetails[account.type].group === 'loans'
+      if (input.interestRate !== undefined && !loan)
         throw new Error(m.transactions_error_reconcile_unavailable())
       const today = currentDayInZone(input.timeZone)
       if (today !== input.today)
         throw new Error(m.transactions_error_day_changed())
       const eligible = and(
         eq(transactions.accountId, account.id),
-        eq(transactions.cleared, true),
+        loan ? undefined : eq(transactions.cleared, true),
         lte(transactions.date, today),
       )
-      const current = clearedRows(tx, account.id, today)
+      const current = reviewedRows(tx, account.id, today, loan)
       const snapshot = reconciliationSnapshot({
         rows: current,
         last: account.lastReconciledAt,
@@ -1609,7 +1618,9 @@ export function reconcileOwnedAccount(input: {
         payees: [],
       }
       if (difference) {
-        const tracking = accountTypeDetails[account.type].group === 'tracking'
+        // Tracking and loan adjustments stay out of the budget.
+        const tracking =
+          loan || accountTypeDetails[account.type].group === 'tracking'
         const category = tracking
           ? null
           : tx
@@ -1661,14 +1672,19 @@ export function reconcileOwnedAccount(input: {
         .map((row) => row.id)
       const marked = tx
         .update(transactions)
-        .set({ reconciled: true, updatedAt: now })
+        .set({ reconciled: true, cleared: true, updatedAt: now })
         .where(and(eligible, eq(transactions.reconciled, false)))
         .run()
       if (marked.changes !== verifiedIds.length)
         throw new Error(m.transactions_error_mark_reviewed())
       const recorded = tx
         .update(accounts)
-        .set({ lastReconciledAt: now })
+        .set({
+          lastReconciledAt: now,
+          ...(input.interestRate !== undefined && {
+            interestRate: input.interestRate,
+          }),
+        })
         .where(eq(accounts.id, account.id))
         .run()
       if (recorded.changes !== 1)
