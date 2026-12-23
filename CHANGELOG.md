@@ -2,6 +2,10 @@
 
 `pnpm release X.Y.Z` writes each section from the commit subjects since the last release, skipping commits that start with Test or Document, then tags and publishes the release. Envelove shows the sections between someone's last seen version and the running version in a "What's new" dialog after an upgrade.
 
+## 0.2.3
+
+- Add Update Balance for loan accounts
+
 ## 0.2.2
 
 - Make Switch plan items real links so they open in a new tab
